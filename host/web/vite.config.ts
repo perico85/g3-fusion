@@ -21,6 +21,7 @@ const bundles = Object.fromEntries(KNOWN_PLATFORMS.map((platform) => {
   return [platform, { path, sha256: existsSync(file) ? createHash("sha256").update(readFileSync(file)).digest("hex") : "" }];
 }));
 const hasRavenZip = existsSync(fileURLToPath(new URL("static/downloads/raven-g3-standalone.zip", import.meta.url)));
+const hasCastApk = existsSync(fileURLToPath(new URL("static/downloads/G3FusionCast.apk", import.meta.url)));
 const base = (process.env.TG_BASE ?? "") as "" | `/${string}`;
 const staticAdapter = adapter({ strict: true, fallback: "fallback.html" });
 
@@ -49,6 +50,7 @@ export default defineConfig({
   define: {
     "import.meta.env.VITE_TG_BUNDLES": JSON.stringify(JSON.stringify(bundles)),
     "import.meta.env.VITE_G3F_HAS_RAVEN_ZIP": JSON.stringify(hasRavenZip ? "1" : ""),
+    "import.meta.env.VITE_G3F_HAS_CAST_APK": JSON.stringify(hasCastApk ? "1" : ""),
     // the mod bundle's version rule (buildVersion: -dev-/-pr- suffixes), so the footer matches it
     "import.meta.env.VITE_TG_VERSION": JSON.stringify(buildVersion(repo)),
   },

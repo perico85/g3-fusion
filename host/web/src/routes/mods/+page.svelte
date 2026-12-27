@@ -8,7 +8,7 @@
   import { i18n, t } from "#web/i18n.svelte.ts";
   import { modIcon } from "#web/mod-icons.ts";
   import { getModuleGuide } from "#web/module-guides.ts";
-  import { BUNDLES, HAS_RAVEN_ZIP } from "#web/site.ts";
+  import { BUNDLES, HAS_CAST_APK, HAS_RAVEN_ZIP } from "#web/site.ts";
 
   const FEATURED_OPEN = new Set(["pcdisplay", "analog", "cinema_player", "cockpit_launcher"]);
 
@@ -39,6 +39,21 @@
     } finally {
       loading = false;
     }
+  }
+
+  async function hardReload() {
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+      }
+      sessionStorage.removeItem("g3f.bundle_reload");
+    } catch { /* ignore */ }
+    location.reload();
   }
 
   onMount(() => {
@@ -73,8 +88,25 @@
       </p>
     </div>
     <div class="cinema-cols">
-      <div class="cinema-box">
-        <h3>{i18n.lang === "es" ? "1. PC Display → Modo Cine desde tu móvil (CON auriculares Bluetooth)" : "1. PC Display → Phone Cinema Mode (WITH Bluetooth earbuds)"}</h3>
+        <div class="cinema-box featured-apk">
+          <h3>{i18n.lang === "es" ? "★ App Android: G3 Fusion Cast (YouTube / Navegador SIN CABLES + Bluetooth)" : "★ Android App: G3 Fusion Cast (Wireless YouTube / Browser + Bluetooth)"}</h3>
+          <p class="small muted">
+            {#if i18n.lang === "es"}
+              App nativa Android (<code>com.g3fusion.pedritapps</code>) que proyecta toda la pantalla de tu móvil (YouTube, Chrome, VLC, Plex, Stremio, juegos) a tus Goggles 3 por <b>Wi-Fi 5 GHz sin cables</b> (o USB-C) con audio en tus cascos Bluetooth, Cine Virtual 3DoF estilo Vision Pro, Cortina Negra AMOLED, YouTube 3D SBS, calibrador de lip-sync, visor espectador FPV y descarga de DVR a la galería.
+            {:else}
+              Native Android app (<code>com.g3fusion.pedritapps</code>) mirroring your full phone screen (YouTube, Chrome, VLC, Plex, Stremio, games) to Goggles 3 over <b>5 GHz Wi-Fi wirelessly</b> (or USB-C) with Bluetooth audio on your phone, 3DoF Vision-Pro cinema, AMOLED black curtain, YouTube 3D SBS, lip-sync calibrator, live FPV spectator viewer &amp; 1-tap DVR download to Gallery.
+            {/if}
+          </p>
+          {#if HAS_CAST_APK}
+            <div>
+              <a class="btn primary" href={assetUrl("downloads/G3FusionCast.apk")} download="G3FusionCast.apk">
+                <Icon name="download" size={16} /> {i18n.lang === "es" ? "Descargar G3FusionCast.apk (Android)" : "Download G3FusionCast.apk (Android)"}
+              </a>
+            </div>
+          {/if}
+        </div>
+        <div class="cinema-box">
+          <h3>{i18n.lang === "es" ? "1. PC Display → Modo Cine desde tu móvil (CON auriculares Bluetooth)" : "1. PC Display → Phone Cinema Mode (WITH Bluetooth earbuds)"}</h3>
         <p class="small muted">
           {#if i18n.lang === "es"}
             Conecta tu móvil Android a las gafas por USB-C, empareja tus auriculares Bluetooth a tu <b>móvil</b>, abre el panel web de <b>PC Display</b> → <i>Cinema · Local Video</i> y elige cualquier película (<code>.mp4/.mkv/.webm</code>). El móvil saca el audio estéreo por Bluetooth y envía vídeo 2D 1080p o 3D SBS (2560×720) por hardware WebCodecs + WebUSB a las gafas, con ajuste de sincronía Bluetooth (0–280 ms).
@@ -100,7 +132,7 @@
     <div class="note bad" role="alert">
       <Icon name="alert" />
       <span>{loadError}</span>
-      <div><button onclick={loadBundled}>{t("mods_retry")}</button></div>
+      <div><button onclick={loadError.includes("different versions") ? hardReload : loadBundled}>{loadError.includes("different versions") ? (i18n.lang === "es" ? "Recargar nueva versión" : "Reload updated site") : t("mods_retry")}</button></div>
     </div>
   {:else if loading && !bundledMods.length}
     <p class="muted">{t("mods_loading")}</p>
@@ -166,6 +198,9 @@
       {#if n3Bundle}
         <a class="btn" href={assetUrl(n3Bundle)} download="g3-fusion-zv300.zip"><Icon name="download" size={16} /> {t("mods_dl_n3")}</a>
       {/if}
+      {#if HAS_CAST_APK}
+        <a class="btn primary" href={assetUrl("downloads/G3FusionCast.apk")} download="G3FusionCast.apk"><Icon name="download" size={16} /> {i18n.lang === "es" ? "G3 Fusion Cast (APK Android)" : "G3 Fusion Cast (Android APK)"}</a>
+      {/if}
       {#if HAS_RAVEN_ZIP}
         <a class="btn" href={assetUrl("downloads/raven-g3-standalone.zip")} download="raven-g3-standalone.zip"><Icon name="download" size={16} /> {t("mods_dl_raven")}</a>
       {/if}
@@ -197,6 +232,7 @@
   .cinema-banner { gap: 14px; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .cinema-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
   .cinema-box { padding: 12px 14px; border-radius: 10px; background: var(--surface-2, rgba(255,255,255,0.03)); border: 1px solid var(--line); display: grid; gap: 6px; }
+  .featured-apk { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, transparent); }
   .cinema-box h3 { font-size: 14px; margin: 0; }
   .guide { border-top: 1px solid var(--line); padding-top: 10px; }
   .guide summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); list-style: none; }

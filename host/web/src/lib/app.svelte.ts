@@ -318,8 +318,30 @@ class App {
     if (!r?.ok) throw new Error(`this site has no tinkerglass build for ${platformName(platform)} (run tg web --platform=${platform}, or use the release build)`);
     const zip = new Uint8Array(await r.arrayBuffer());
     // app and bundle are one pair: never install a bundle of another deploy with this code
-    if (site.sha256 && (await sha256Hex(zip)) !== site.sha256)
+    if (site.sha256 && (await sha256Hex(zip)) !== site.sha256) {
+      // Auto-recover ONCE when idle after a site deploy instead of stranding the user on an error screen
+      if (typeof window !== "undefined" && !this.g && !this.busy) {
+        const key = "g3f.bundle_reload";
+        let prev: string | null = null;
+        try { prev = sessionStorage.getItem(key); } catch { /* private mode */ }
+        if (prev !== site.sha256) {
+          try { sessionStorage.setItem(key, site.sha256); } catch { /* private mode */ }
+          try {
+            if ("serviceWorker" in navigator) {
+              const regs = await navigator.serviceWorker.getRegistrations();
+              await Promise.all(regs.map((r) => r.unregister().catch(() => {})));
+            }
+            if ("caches" in window) {
+              const keys = await caches.keys();
+              await Promise.all(keys.map((k) => caches.delete(k).catch(() => {})));
+            }
+          } catch { /* best-effort cache clear */ }
+          location.reload();
+          await new Promise<never>(() => {});
+        }
+      }
       throw new Error("this page and the mod bundle on the server are from different versions of the site (it was just updated): reload the page");
+    }
     const bundle = await readBundle(zip, SOURCE);
     requireBundleFor(bundle, platform);
     if (platform !== this.platform) return this.loadBundle();   // other goggles meanwhile

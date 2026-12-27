@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">G3 Fusion Cast</string>
+    <string name="notif_channel_cast">Transmisión a DJI Goggles 3</string>
+    <string name="notif_channel_cast_desc">Mantiene activa la proyección de pantalla a tus DJI Goggles 3</string>
+</resources>

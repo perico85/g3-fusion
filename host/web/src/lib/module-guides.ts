@@ -29,13 +29,14 @@ const ES: Record<string, ModuleGuide> = {
     note: "No compatible mientras haya un dron O4 armado. Al volver a O4, la radio reinicia con firmware 100 % stock de DJI.",
   },
   pcdisplay: {
-    how: "Usa el decodificador hardware VC8000D de las Goggles 3 para mostrar vídeo H.264/HEVC 1080p OLED con dos modos: Cine desde tu móvil Android (CON auriculares Bluetooth) y Monitor de PC con Head Tracking IMU a 100 Hz.",
+    how: "Usa el decodificador hardware VC8000D de las Goggles 3 para mostrar vídeo H.264/HEVC 1080p OLED con tres modos: App Android G3 Fusion Cast SIN CABLES por Wi-Fi 5 GHz (YouTube, navegador, VLC, Plex + auriculares Bluetooth), Modo Cine web USB-C para archivos locales, y Monitor de PC con Head Tracking IMU 100 Hz.",
     steps: [
-      "MODO CINE DESDE MÓVIL ANDROID (con audio Bluetooth): 1) Empareja tus auriculares Bluetooth a tu MÓVIL (las Goggles 3 no tienen Bluetooth de audio). 2) Conecta el móvil a las gafas por cable USB-C de datos. 3) Abre g3fusion.pedritapps.com en Chrome del móvil → Instalar / Conectar → PC Display → Abrir Panel → pestaña 'Cinema · Local Video'. 4) Elige cualquier .mp4/.mkv/.webm de tu móvil, selecciona 2D 1080p o 3D SBS (2560×720), ajusta el tamaño de pantalla (90 % cómodo) y el retardo Bluetooth (120–160 ms si el sonido va detrás) y pulsa 'Play on Goggles 3'.",
-      "MODO MONITOR PC (simulador / escritorio): conecta el PC por USB-C, abre la pestaña 'Desktop Screen Share (PC)' (o usa eyepiece-pc en http://127.0.0.1:4174/ para juegos y opentrack), elige 60 o 100 fps y activa 'head tracking' si quieres seguimiento IMU 100 Hz.",
+      "APP ANDROID G3 FUSION CAST (SIN CABLES · YouTube / Navegador + Bluetooth): 1) Descarga e instala G3FusionCast.apk (com.g3fusion.pedritapps) en tu móvil Android. 2) En las Goggles 3 activa Network (Wi-Fi 5 GHz) y abre PC Display & Wireless Cast (escucha automáticamente en TCP :4175, descubrimiento UDP :4176 y servidor DVR :4178). 3) Conecta tu móvil al Wi-Fi de las gafas, empareja tus cascos Bluetooth al móvil, abre G3 Fusion Cast y pulsa 'Transmitir Pantalla'. 4) Abre YouTube, Chrome, VLC, Stremio o Plex y activa si quieres Cine Virtual 3DoF, Cortina Negra AMOLED o YouTube 3D SBS.",
+      "MODO CINE WEB USB-C (archivos locales .mp4/.mkv/.webm): conecta el móvil a las gafas por cable USB-C, abre g3fusion.pedritapps.com en Chrome → PC Display → Abrir Panel → 'Cinema · Local Video', elige tu película en 2D 1080p o 3D SBS y ajusta el retardo Bluetooth (0–280 ms).",
+      "MODO MONITOR PC (simulador / escritorio): conecta el PC por USB-C, abre la pestaña 'Desktop Screen Share (PC)' (o usa eyepiece-pc en http://127.0.0.1:4174/), elige 60 o 100 fps y activa 'head tracking' a 100 Hz.",
     ],
-    controls: "En Modo Cine controlas Play/Pausa, barra de avance, ±10 s, volumen, zoom de cine y sincronía Bluetooth desde el móvil; el sonido sale limpio por tus cascos Bluetooth del móvil.",
-    note: "Chrome en Android no permite compartir toda la pantalla (YouTube/apps) desde una web; por eso el Modo Cine web reproduce archivos locales. Para YouTube/mirroring completo desde Android hace falta una app nativa Android con MediaProjection.",
+    controls: "Incluye descubrimiento automático sin escribir IPs, Cine Virtual 3DoF (IMU 100 Hz), Cortina Negra AMOLED (doble toque = pausa), calibrador Bip-Flash de lip-sync Bluetooth y descarga en 1 toque de clips DVR a tu galería.",
+    note: "YouTube, Chrome/Brave, VLC, Plex, Stremio, Kodi y juegos funcionan perfectos en G3 Fusion Cast. Solo apps nativas con DRM hardware Widevine L1 estricto (app oficial de Netflix/Prime) muestran pantalla negra por política de seguridad de Android.",
   },
   cinema_player: {
     how: "Reproductor nativo independiente de películas desde tarjeta microSD en las Goggles 3. Demuxea .mp4/.mov/.m4v (H.264 y HEVC) y los decodifica por hardware en el VC8000D directo al plano VIDEO0 en 2D o 3D SBS real.",
@@ -136,13 +137,14 @@ const EN: Record<string, ModuleGuide> = {
     note: "Refused while an O4 aircraft is armed. Switching back to O4 restarts the radio with 100% stock DJI firmware.",
   },
   pcdisplay: {
-    how: "Hardware-decoded VC8000D 1080p OLED display over USB-C with two built-in modes: Phone Cinema Mode (play movies from your Android phone WITH Bluetooth earbuds!) and Desktop PC Monitor with 100 Hz IMU head tracking.",
+    how: "Hardware-decoded VC8000D 1080p OLED display over 5 GHz Wi-Fi or USB-C with three modes: G3 Fusion Cast Android APK (wireless YouTube/browser/VLC/Plex mirroring WITH Bluetooth earbuds on your phone), WebUSB Local Movie Cinema Mode, and Desktop PC Monitor with 100 Hz IMU head tracking.",
     steps: [
-      "PHONE CINEMA MODE (with Bluetooth earbuds): 1) Pair your Bluetooth earbuds to your PHONE (Goggles 3 do not support BT audio). 2) Plug your phone into Goggles 3 with a USB-C data cable. 3) Open g3fusion.pedritapps.com in Android Chrome → Connect → PC Display → Open Panel → 'Cinema · Local Video' tab. 4) Pick any .mp4/.mkv/.webm file, choose 2D 1080p or hardware 3D SBS (2560×720), pick screen zoom (90% comfortable) & Bluetooth lip-sync delay (try 120–160 ms), and tap 'Play on Goggles 3'.",
-      "DESKTOP PC MONITOR (sims / desktop): plug your PC over USB-C, open 'Desktop Screen Share (PC)' (or use eyepiece-pc at http://127.0.0.1:4174/ for games & opentrack), pick 60/100 fps and optionally toggle 100 Hz head tracking.",
+      "G3 FUSION CAST ANDROID APK (WIRELESS 5 GHz · YouTube / Browser + Bluetooth): 1) Download & install G3FusionCast.apk (com.g3fusion.pedritapps) on your Android phone. 2) On Goggles 3 switch on Network (5 GHz hotspot) and launch PC Display & Wireless Cast (listens on TCP :4175, UDP :4176 discovery & HTTP :4178 DVR server). 3) Join the goggles Wi-Fi, pair Bluetooth earbuds to your phone, tap 'Transmitir Pantalla' and open YouTube, Chrome, VLC, Plex or Stremio.",
+      "WEBUSB PHONE CINEMA MODE (local files): plug your phone via USB-C, open g3fusion.pedritapps.com in Android Chrome → Connect → PC Display → Open Panel → 'Cinema · Local Video', pick any .mp4/.mkv/.webm in 2D 1080p or 3D SBS with 0–280 ms Bluetooth lip-sync.",
+      "DESKTOP PC MONITOR (sims / desktop): plug your PC over USB-C, open 'Desktop Screen Share (PC)' (or use eyepiece-pc at http://127.0.0.1:4174/ for games & opentrack), pick 60/100 fps and toggle 100 Hz head tracking.",
     ],
-    controls: "Phone Cinema gives Play/Pause, seek bar, ±10 s, volume, theater zoom, and Bluetooth lip-sync right on your phone while stereo audio plays to your phone's Bluetooth earbuds.",
-    note: "Mobile Chrome cannot screen-share other apps (like YouTube) via web APIs, so Web Cinema plays local files. Full phone screen mirroring (YouTube/Netflix) requires a native Android MediaProjection companion app.",
+    controls: "G3 Fusion Cast adds 3DoF Vision-Pro floating cinema, AMOLED Black Curtain battery saver, 5s Beep-Flash Bluetooth lip-sync calibrator, double-nod Play/Pause, live FPV spectator viewer & 1-tap DVR download to Gallery.",
+    note: "YouTube, browsers, VLC, Plex, Stremio, Kodi & games mirror cleanly; only strict Widevine L1 DRM apps (official Netflix/Prime apps) black-screen under Android MediaProjection.",
   },
   cinema_player: {
     how: "Standalone microSD movie player for Goggles 3. Demuxes .mp4/.mov/.m4v (H.264 & HEVC) natively and feeds the VC8000D hardware decoder straight to VIDEO0 in 2D Cinema or hardware 3D SBS.",

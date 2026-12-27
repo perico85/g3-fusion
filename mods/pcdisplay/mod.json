@@ -3,9 +3,9 @@
   "sdk": "^1.5.0",
   "id": "pcdisplay",
   "name": "PC Display & Phone Cinema",
-  "version": "0.7.0",
-  "summary": "1080p OLED monitor for PC (with 100 Hz head tracking) + Phone Cinema Mode (2D & 3D SBS movies with Bluetooth audio on your phone).",
-  "description": "Hardware-decoded H.264/HEVC display over USB-C using the goggles' VC8000D decoder and zero-copy VIDEO0 scan-out. Desktop mode streams your PC screen/window at 60/100 fps with 100 Hz IMU head tracking. Phone Cinema Mode lets Android phones (or PCs) play local .mp4/.mkv/.webm movies to the goggles in 2D 1080p or hardware 3D SBS (2560x720 dual-VOP) with adjustable screen zoom and Bluetooth lip-sync delay while your phone outputs stereo audio straight to Bluetooth earbuds.",
+  "version": "0.8.0",
+  "summary": "1080p OLED monitor for PC + Wireless Android Screen Mirroring (G3 Fusion Cast APK) + Phone Cinema Mode.",
+  "description": "Hardware-decoded H.264/HEVC display over USB-C or 5 GHz Wi-Fi (TCP :4175 + UDP :4176 discovery + HTTP :4178 DVR companion) using the goggles' VC8000D decoder and zero-copy VIDEO0 scan-out. Works with G3 Fusion Cast (Android APK) to mirror YouTube, browsers, VLC, Plex, Stremio and games wirelessly with 3DoF cinema, AMOLED black curtain and Bluetooth audio on your phone, plus PC screen share at 60/100 fps with 100 Hz IMU head tracking.",
   "authors": [{ "name": "Zuim" }],
   "license": "AGPL-3.0-or-later",
   "links": {
@@ -36,9 +36,9 @@
   },
   "assets": ["assets/icon.rgba"],
   "menu": [
-    { "label": "PC Display", "subtitle": "Use the goggles as a PC monitor", "icon": "assets/icon.rgba",
-      "run": "pcdisplay_bridge", "args": ["-b"], "priority": 200 }
+    { "label": "PC Display & Wireless Cast", "subtitle": "USB monitor & Wi-Fi Android Cast (:4175)", "icon": "assets/icon.rgba",
+      "run": "pcdisplay_bridge", "args": ["-b", "-p", "4175", "-A"], "priority": 200 }
   ],
-  "home": { "order": 30, "glyph": "display", "idle": "Idle", "hint": "connect over USB" },
+  "home": { "order": 30, "glyph": "display", "idle": "Idle", "hint": "USB or Wi-Fi 5G (:4175)" },
   "web": { "panel": "web/Panel.svelte" }
 }

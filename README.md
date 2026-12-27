@@ -94,18 +94,18 @@ Verified on every CI run by [`mods/analog/test/fusion_bench_test.c`](mods/analog
 
 ## Complete Module-by-Module Guide (How Every Module Works)
 
-### 1. PC Display & Phone Cinema (`pcdisplay` v0.7.0)
-Turns DJI Goggles 3 into a sharp 1080p OLED display using the goggles' hardware **VC8000D** H.264/HEVC decoder and zero-copy `VIDEO0` scan-out:
-- **Mode A — Phone Cinema Mode (Android Phone + Bluetooth Earbuds!):**
-  > *Why?* DJI Goggles 3 have no built-in speaker and do not support Bluetooth audio headphones (their Bluetooth 5.0 chip only talks to DJI Fly / Motion Controllers). Phone Cinema solves this cleanly:
-  1. Pair your **Bluetooth earbuds/headphones** directly to your **Android phone**.
-  2. Connect your phone to DJI Goggles 3 using a **USB-C data cable**.
-  3. Open **[https://g3fusion.pedritapps.com](https://g3fusion.pedritapps.com)** in **Chrome / Edge / Brave** → Connect → **PC Display → Open Panel → `Cinema · Local Video (Phone & PC)`**.
-  4. Pick any movie file (`.mp4`, `.mkv`, `.webm`, `.mov`) on your phone, choose **2D Cinema (1920×1080)** or **3D Half/Full-SBS (2560×720 hardware dual-VOP 3D)**, select comfortable screen zoom (`90%` / `78%`) and optional **Bluetooth lip-sync delay (`0–280 ms`, try `120–160 ms`)**, and tap **Play on Goggles 3**.
-  5. Your phone plays stereo audio to your Bluetooth earbuds while encoding video frames via hardware WebCodecs over WebUSB straight to the OLED panels!
-- **Mode B — Desktop PC Monitor + 100 Hz Head Tracking:**
+### 1. PC Display, Wireless Android Cast (`G3 Fusion Cast` APK) & Phone Cinema (`pcdisplay` v0.8.0)
+Turns DJI Goggles 3 into a sharp 1080p OLED display using the goggles' hardware **VC8000D** H.264/HEVC decoder and zero-copy `VIDEO0` scan-out over **5 GHz Wi-Fi (`TCP :4175` + `UDP :4176` auto-discovery + `HTTP :4178` DVR/Telemetry companion)** or **USB-C**:
+- **Mode A — `G3 Fusion Cast` Android App (`com.g3fusion.pedritapps` · Wireless Miracast for YouTube / Browser + Bluetooth Earbuds!):**
+  - Source code in [`android/g3-fusion-cast/`](android/g3-fusion-cast/) · Signed APK download on **[g3fusion.pedritapps.com/mods](https://g3fusion.pedritapps.com/mods/)** & GitHub Releases.
+  - Mirrors your **full Android screen** (**YouTube, Chrome/Brave, VLC, Plex, Stremio, Kodi, games**) wirelessly over Goggles 3's **5 GHz Wi-Fi hotspot** (`Network` mod) via Android `MediaProjection` + hardware `MediaCodec` H.264 while your phone plays stereo audio to your **Bluetooth earbuds**.
+  - Features: **0.7 s OLED splash**, 1-tap guided permissions opening the exact Android Settings screen, **3DoF "Vision Pro" floating cinema** (OpenGL ES 2.0 driven by G3's 100 Hz IMU `Pose`), **AMOLED Black Curtain** battery saver, **YouTube 3D SBS (`2560×720`)**, **5 s Beep-Flash Bluetooth lip-sync calibrator (`0–280 ms`)**, **double-nod Play/Pause**, plus an **FPV Field Companion tab** (live `screencast` spectator viewer + **1-tap microSD DVR download straight to Android Gallery**).
+  - *Honest DRM note:* YouTube, browsers, VLC, Plex, Stremio & games mirror cleanly; strict Widevine L1 DRM apps (official Netflix/Prime apps) show a black screen under Android `MediaProjection`.
+- **Mode B — WebUSB Phone Cinema Mode (Local Files in Browser, No APK Needed):**
+  1. Pair Bluetooth earbuds to your **Android phone**, plug USB-C into Goggles 3, and open **[https://g3fusion.pedritapps.com](https://g3fusion.pedritapps.com)** in Chrome → **PC Display → Open Panel → `Cinema · Local Video`**.
+  2. Pick any `.mp4`/`.mkv`/`.webm` in **2D Cinema (1920×1080)** or **3D SBS (2560×720 hardware dual-VOP 3D)** with theater zoom (`90%` / `78%`) and **Bluetooth lip-sync (`0–280 ms`)**.
+- **Mode C — Desktop PC Monitor + 100 Hz Head Tracking:**
   - Connect a Windows/macOS/Linux PC over USB-C, switch to **`Desktop Screen Share (PC)`** (60 or 100 fps, optional 100 Hz IMU head tracking) — or run [`eyepiece-pc`](https://github.com/tinkerglass-org/eyepiece-pc) (`http://127.0.0.1:4174/`) for lowest-latency flight sims and `opentrack`.
-  - *(Note: `pcdisplay_bridge` also supports `-p 4175 -A` TCP listening for future wireless Android screen-mirroring apps over the goggles' 5 GHz Wi-Fi hotspot.)*
 
 ### 2. Cinema Player — microSD (`cinema_player` v0.1.0 · BETA)
 Standalone microSD H.264/HEVC movie player — no phone or PC needed:
