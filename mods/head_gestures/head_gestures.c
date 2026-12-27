@@ -42,6 +42,7 @@
 
 #include "tg.h"
 #include "tg_request.h"
+#include "tg_sym.h"
 #include "gesture.h"
 
 TG_MOD("head_gestures");
@@ -77,11 +78,20 @@ static struct {
     void *(*vst_get)(void);
     int (*vst_state)(void *);
     void (*vst_toggle)(void *);
+    void *(*vlv_get)(void);
+    void (*vlv_toggle)(void *);
 } D;
 
 static volatile int g_connected;
 static volatile int g_armed;
 static volatile int g_ui_pending;
+
+static int g_rec_seq;
+static int g_rec_err;
+static int g_rec_action;
+static int g_vst_seq;
+static int g_vst_ok;
+static int g_vst_open;
 
 static int64_t mono_s(void) {
     struct timespec ts;
@@ -106,21 +116,27 @@ int gs_buzzer_playback(void *buzzer, unsigned int hz, unsigned int duty, int ms)
 }
 
 static void resolve_dji_symbols(void) {
-    *(void **)&D.auto_object = dlsym(RTLD_DEFAULT, "EwGetAutoObject");
-    D.status = dlsym(RTLD_DEFAULT, "DuOSDgCommonStatus");
-    D.status_class = dlsym(RTLD_DEFAULT, "__vmt_DuOSDCommonStatus");
-    *(void **)&D.connected = dlsym(RTLD_DEFAULT, "DuOSDCommonStatus_OnGetIsUavConnectedProp");
-    *(void **)&D.motors = dlsym(RTLD_DEFAULT, "DuOSDCommonStatus_OnGetIsMotorUpProp");
+    *(void **)&D.auto_object = tg_sym("EwGetAutoObject");
+    D.status = tg_sym("DuOSDgCommonStatus");
+    D.status_class = tg_sym("__vmt_DuOSDCommonStatus");
+    *(void **)&D.connected = tg_sym("DuOSDCommonStatus_OnGetIsUavConnectedProp");
+    *(void **)&D.motors = tg_sym("DuOSDCommonStatus_OnGetIsMotorUpProp");
 
-    *(void **)&D.rec_get = dlsym(RTLD_DEFAULT, "_ZN13RecordManager11getInstanceEv");
-    *(void **)&D.rec_start = dlsym(RTLD_DEFAULT, "_ZN13RecordManager11startRecordEv");
-    *(void **)&D.rec_stop = dlsym(RTLD_DEFAULT, "_ZN13RecordManager10stopRecordEv");
-    *(void **)&D.rec_state = dlsym(RTLD_DEFAULT, "_ZN13RecordManager11getRecStateEv");
-    D.rec_instance = (void **)dlsym(RTLD_DEFAULT, "_ZN13RecordManager9mInstanceE");
+    *(void **)&D.rec_get = tg_sym("_ZN13RecordManager11getInstanceEv");
+    *(void **)&D.rec_start = tg_sym("_ZN13RecordManager11startRecordEv");
+    *(void **)&D.rec_stop = tg_sym("_ZN13RecordManager10stopRecordEv");
+    *(void **)&D.rec_state = tg_sym("_ZN13RecordManager11getRecStateEv");
+    D.rec_instance = (void **)tg_sym("_ZN13RecordManager9mInstanceE");
 
-    *(void **)&D.vst_get = dlsym(RTLD_DEFAULT, "_ZN10VstManager11getInstanceEv");
-    *(void **)&D.vst_state = dlsym(RTLD_DEFAULT, "_ZNK10VstManager11getVstStateEv");
-    *(void **)&D.vst_toggle = dlsym(RTLD_DEFAULT, "_ZN10VstManager29triggerNormalVstToggleRequestEv");
+    *(void **)&D.vst_get = tg_sym("_ZN10VstManager11getInstanceEv");
+    *(void **)&D.vst_state = tg_sym("_ZNK10VstManager11getVstStateEv");
+    *(void **)&D.vst_toggle = tg_sym("_ZN10VstManager29triggerNormalVstToggleRequestEv");
+    *(void **)&D.vlv_get = tg_sym("_ZN16VirtualLvManager11getInstanceEv");
+    *(void **)&D.vlv_toggle = tg_sym("_ZN16VirtualLvManager32triggerVirtualToggleRequestByIMUEv");
+    TG_LOG(H, TG_INFO, "symbols: rec=%d vst=%d vlv=%d",
+           (D.rec_get && D.rec_start && D.rec_stop && D.rec_state) ? 1 : 0,
+           (D.vst_get && D.vst_state && D.vst_toggle) ? 1 : 0,
+           (D.vlv_get && D.vlv_toggle) ? 1 : 0);
 }
 
 /* Runs on Embedded Wizard UI thread via core.display->ui_post */
@@ -162,21 +178,51 @@ static int vst_active(void) {
 static void toggle_record(void) {
     if (!D.rec_get || !D.rec_start || !D.rec_stop || !D.rec_state) {
         TG_LOG(H, TG_WARN, "record toggle: RecordManager symbols unavailable");
+        g_rec_err = HG_REC_ERR_NO_SERVICE;
+        g_rec_action = 1;
+        g_rec_seq++;
         return;
     }
     void *rm = D.rec_get();
-    if (!rm) { TG_LOG(H, TG_WARN, "record toggle: RecordManager instance is NULL"); return; }
+    if (!rm) {
+        TG_LOG(H, TG_WARN, "record toggle: RecordManager instance is NULL");
+        g_rec_err = HG_REC_ERR_NO_SERVICE;
+        g_rec_action = 1;
+        g_rec_seq++;
+        return;
+    }
     int st = D.rec_state(rm);
-    if (st == REC_STOPPING) return;
+    if (st == REC_STOPPING) {
+        g_rec_err = HG_REC_ERR_STOPPING;
+        g_rec_action = 0;
+        g_rec_seq++;
+        return;
+    }
     int want_start = !(st == REC_STARTING || st == REC_RECORDING);
     int r = want_start ? D.rec_start(rm) : D.rec_stop(rm);
+    g_rec_err = r;
+    g_rec_action = want_start;
+    g_rec_seq++;
     TG_LOG(H, r ? TG_WARN : TG_INFO, "gesture: DVR %s (was %d): %d",
            want_start ? "start" : "stop", st, r);
 }
 
+static int wait_vst_change(int was_open) {
+    for (int i = 0; i < 12; i++) {
+        usleep(50000);
+        if (vst_active() != was_open) return 1;
+    }
+    return 0;
+}
+
 static void toggle_realview(void) {
-    if (!D.vst_get || !D.vst_state || !D.vst_toggle) {
-        TG_LOG(H, TG_WARN, "realview toggle: VstManager symbols unavailable");
+    int has_vst = (D.vst_get && D.vst_state && D.vst_toggle);
+    int has_vlv = (D.vlv_get && D.vlv_toggle);
+    if (!has_vst && !has_vlv) {
+        TG_LOG(H, TG_WARN, "realview toggle: VstManager/VirtualLvManager symbols unavailable");
+        g_vst_ok = 0;
+        g_vst_open = 0;
+        g_vst_seq++;
         return;
     }
     int open_now = vst_active();
@@ -184,13 +230,34 @@ static void toggle_realview(void) {
     if (!open_now && (__atomic_load_n(&g_armed, __ATOMIC_RELAXED) || analog_active())) {
         TG_LOG(H, TG_INFO, "gesture: Real View blocked (%s)",
                __atomic_load_n(&g_armed, __ATOMIC_RELAXED) ? "aircraft armed" : "analog active");
+        g_vst_ok = 0;
+        g_vst_open = 0;
+        g_vst_seq++;
         return;
     }
-    void *v = D.vst_get();
-    if (v) {
-        D.vst_toggle(v);
-        TG_LOG(H, TG_INFO, "gesture: Real View %s", open_now ? "closing" : "opening");
+    /* Goggles 3 defaults to Virtual Liveview (type 1, cameras + PiP); try VirtualLvManager first,
+     * and if DJI is configured for Normal full-screen Real View (type 0), fall back to VstManager. */
+    int changed = 0;
+    if (has_vlv) {
+        void *vlv = D.vlv_get();
+        if (vlv) {
+            D.vlv_toggle(vlv);
+            TG_LOG(H, TG_INFO, "gesture: Real View (VirtualLv) %s", open_now ? "closing" : "opening");
+            changed = D.vst_get && D.vst_state ? wait_vst_change(open_now) : 1;
+        }
     }
+    if (!changed && has_vst) {
+        void *v = D.vst_get();
+        if (v) {
+            D.vst_toggle(v);
+            TG_LOG(H, TG_INFO, "gesture: Real View (NormalVst) %s", open_now ? "closing" : "opening");
+            changed = wait_vst_change(open_now);
+        }
+    }
+    g_vst_ok = changed;
+    g_vst_open = changed ? !open_now : open_now;
+    g_vst_seq++;
+    if (!changed) TG_LOG(H, TG_WARN, "gesture: Real View state did not change (was %d)", open_now);
 }
 
 static void open_console(void) {
@@ -264,12 +331,14 @@ static int open_cmd_socket(void) {
 }
 
 static void publish_live_state(int conn, int armed, int rec, int vst, int muted, int analog,
-                               int flight_s, int rec_s) {
-    static char last[256];
-    char buf[256], tmp[300];
+                               int flight_s, int rec_s, int rec_seq, int rec_err, int rec_action,
+                               int vst_seq, int vst_ok, int vst_open) {
+    static char last[448];
+    char buf[448], tmp[300];
     int n = snprintf(buf, sizeof buf,
-                     "pid=%d\nconnected=%d\narmed=%d\nrec=%d\nvst=%d\nmuted=%d\nanalog=%d\nflight_s=%d\nrec_s=%d\n",
-                     (int)getpid(), conn, armed, rec, vst, muted, analog, flight_s, rec_s);
+                     "pid=%d\nconnected=%d\narmed=%d\nrec=%d\nvst=%d\nmuted=%d\nanalog=%d\nflight_s=%d\nrec_s=%d\nrec_seq=%d\nrec_err=%d\nrec_action=%d\nvst_seq=%d\nvst_ok=%d\nvst_open=%d\n",
+                     (int)getpid(), conn, armed, rec, vst, muted, analog, flight_s, rec_s,
+                     rec_seq, rec_err, rec_action, vst_seq, vst_ok, vst_open);
     if (n <= 0 || (size_t)n >= sizeof buf || !strcmp(buf, last)) return;
     snprintf(tmp, sizeof tmp, "%s.%d.tmp", g_live_state, (int)getpid());
     int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
@@ -357,7 +426,9 @@ static void *worker(void *arg) {
         was_rec = rec;
         int rec_s = rec && rec_since > 0 ? (int)(now - rec_since) : 0;
 
-        publish_live_state(conn, armed, rec, vst, muted, analog, flight_s, rec_s);
+        publish_live_state(conn, armed, rec, vst, muted, analog, flight_s, rec_s,
+                           g_rec_seq, g_rec_err, g_rec_action,
+                           g_vst_seq, g_vst_ok, g_vst_open);
     }
     return NULL;
 }

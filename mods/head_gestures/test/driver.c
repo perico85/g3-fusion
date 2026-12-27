@@ -207,6 +207,41 @@ static void test_gap_recenter_and_warmup(void) {
     assert(feed_const(&d, &c, &t, 110.0f, 5.0f, 0.0f, 250) == HG_GEST_NONE);
 }
 
+static void test_dvr_feedback_formatting(void) {
+    char sub[64];
+    hg_rec_feedback fb;
+
+    /* Clean start */
+    hg_format_rec_feedback(1, 0, 1, sub, sizeof sub, &fb);
+    assert(fb.ok == 1 && fb.recording == 1);
+    assert(strcmp(fb.title, "DVR RECORDING") == 0);
+
+    /* Clean stop */
+    hg_format_rec_feedback(1, 0, 0, sub, sizeof sub, &fb);
+    assert(fb.ok == 1 && fb.recording == 0);
+    assert(strcmp(fb.title, "DVR STOPPED") == 0);
+    assert(strstr(fb.sub, "DCIM") != NULL);
+
+    /* DJI -1008 refusal (no video source / no microSD on desk) MUST NOT claim recording */
+    hg_format_rec_feedback(1, -1008, 1, sub, sizeof sub, &fb);
+    assert(fb.ok == 0 && fb.recording == 0);
+    assert(strcmp(fb.title, "DVR UNAVAILABLE") == 0);
+    assert(strstr(fb.sub, "microSD") != NULL);
+
+    /* Busy stopping */
+    hg_format_rec_feedback(1, HG_REC_ERR_STOPPING, 0, sub, sizeof sub, &fb);
+    assert(fb.ok == 0 && strcmp(fb.title, "DVR BUSY") == 0);
+
+    /* Generic DJI error */
+    hg_format_rec_feedback(1, -42, 1, sub, sizeof sub, &fb);
+    assert(fb.ok == 0 && strcmp(fb.title, "DVR ERROR") == 0);
+    assert(strstr(fb.sub, "-42") != NULL);
+
+    /* Preload timeout */
+    hg_format_rec_feedback(0, 0, 1, sub, sizeof sub, &fb);
+    assert(fb.ok == 0 && strcmp(fb.title, "DVR NO RESPONSE") == 0);
+}
+
 int main(void) {
     test_config_parsing();
     test_wrap_and_drift();
@@ -215,6 +250,7 @@ int main(void) {
     test_hold_and_single_modes();
     test_cross_axis_and_roll_rejection();
     test_gap_recenter_and_warmup();
+    test_dvr_feedback_formatting();
     puts("head_gestures driver OK");
     return 0;
 }

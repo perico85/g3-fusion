@@ -98,6 +98,8 @@ static int64_t now_ms(void) { return (int64_t)(now_us() / 1000ULL); }
 typedef struct {
     int connected, armed, rec, vst, muted, analog;
     int flight_s, rec_s;
+    int rec_seq, rec_err, rec_action;
+    int vst_seq, vst_ok, vst_open;
     int batt_soc, batt_chg, batt_temp_c, has_batt, has_batt_temp;
     int cpu_temp_c, has_cpu_temp;
     int rf_temp_c, has_rf_temp;
@@ -113,7 +115,7 @@ static int cmp_int(const void *a, const void *b) {
 }
 
 static void read_preload_state(telemetry_t *t) {
-    char p[256], buf[256];
+    char p[256], buf[448];
     snprintf(p, sizeof p, "%s/%s", TG_PATH_RAM_TMP, HG_LIVE_STATE_NAME);
     if (tg_status_read(p, buf, sizeof buf) < 0) return;
     for (char *l = buf; l && *l; ) {
@@ -131,6 +133,12 @@ static void read_preload_state(telemetry_t *t) {
             else if (!strcmp(l, "analog")) t->analog = v;
             else if (!strcmp(l, "flight_s")) t->flight_s = v;
             else if (!strcmp(l, "rec_s")) t->rec_s = v;
+            else if (!strcmp(l, "rec_seq")) t->rec_seq = v;
+            else if (!strcmp(l, "rec_err")) t->rec_err = v;
+            else if (!strcmp(l, "rec_action")) t->rec_action = v;
+            else if (!strcmp(l, "vst_seq")) t->vst_seq = v;
+            else if (!strcmp(l, "vst_ok")) t->vst_ok = v;
+            else if (!strcmp(l, "vst_open")) t->vst_open = v;
         }
         l = nl ? nl + 1 : NULL;
     }
@@ -664,14 +672,22 @@ static int run_daemon(pid_t watch_pid) {
                         last_draw = 0;
                     }
                 } else if (act == HG_ACT_RECORD) {
+                    int prev_seq = tel.rec_seq;
                     send_preload_cmd('R');
-                    snprintf(toast_title, sizeof toast_title, "%s",
-                             tel.rec ? "DVR STOPPED" : "DVR RECORDING");
-                    snprintf(toast_sub, sizeof toast_sub, "%s",
-                             tel.rec ? "Saved to microSD DCIM" : "1080p goggles capture started");
-                    toast_dot = tel.rec ? TG_UI_DOT_GREY : TG_UI_DOT_RED;
+                    int responded = 0;
+                    for (int i = 0; i < 20; i++) {
+                        tgc_sleep_ms(20);
+                        read_preload_state(&tel);
+                        if (tel.rec_seq != prev_seq) { responded = 1; break; }
+                    }
+                    hg_rec_feedback fb;
+                    hg_format_rec_feedback(responded, tel.rec_err, tel.rec_action,
+                                           toast_sub, sizeof toast_sub, &fb);
+                    snprintf(toast_title, sizeof toast_title, "%s", fb.title);
+                    toast_dot = !fb.ok ? TG_UI_DOT_AMBER
+                              : (fb.recording ? TG_UI_DOT_RED : TG_UI_DOT_GREY);
                     show_mode = SHOW_TOAST;
-                    show_until = t_ms + TOAST_DURATION_MS;
+                    show_until = now_ms() + TOAST_DURATION_MS;
                     last_draw = 0;
                 } else if (act == HG_ACT_MUTE) {
                     send_preload_cmd('M');
@@ -691,14 +707,27 @@ static int run_daemon(pid_t watch_pid) {
                                  tel.armed ? "Disarm aircraft first" : "Not available in Analog mode");
                         toast_dot = TG_UI_DOT_AMBER;
                     } else {
+                        int prev_vseq = tel.vst_seq;
                         send_preload_cmd('V');
-                        snprintf(toast_title, sizeof toast_title, "%s",
-                                 tel.vst ? "REAL VIEW OFF" : "REAL VIEW ON");
-                        snprintf(toast_sub, sizeof toast_sub, "Front cameras toggled");
-                        toast_dot = TG_UI_DOT_BLUE;
+                        int responded = 0;
+                        for (int i = 0; i < 65; i++) {
+                            tgc_sleep_ms(20);
+                            read_preload_state(&tel);
+                            if (tel.vst_seq != prev_vseq) { responded = 1; break; }
+                        }
+                        if (!responded || !tel.vst_ok) {
+                            snprintf(toast_title, sizeof toast_title, "REAL VIEW UNAVAILABLE");
+                            snprintf(toast_sub, sizeof toast_sub, "Front cameras did not switch");
+                            toast_dot = TG_UI_DOT_AMBER;
+                        } else {
+                            snprintf(toast_title, sizeof toast_title, "%s",
+                                     tel.vst_open ? "REAL VIEW ON" : "REAL VIEW OFF");
+                            snprintf(toast_sub, sizeof toast_sub, "Front cameras toggled");
+                            toast_dot = TG_UI_DOT_BLUE;
+                        }
                     }
                     show_mode = SHOW_TOAST;
-                    show_until = t_ms + TOAST_DURATION_MS;
+                    show_until = now_ms() + TOAST_DURATION_MS;
                     last_draw = 0;
                 } else if (act == HG_ACT_CONSOLE) {
                     if (tel.armed) {

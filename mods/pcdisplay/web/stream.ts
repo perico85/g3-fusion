@@ -180,7 +180,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
     }
   }
   if (!opened)
-    throw new Error(failures.join("; ") + (want.codec === "auto" && want.accel === "auto" ? "; use eyepiece-pc" : "; choose Auto or another codec/encoder"));
+    throw new Error(failures.join("; ") + (want.codec === "auto" && want.accel === "auto" ? "; use G3 Fusion Desktop" : "; choose Auto or another codec/encoder"));
   const { enc: encoder, actual } = opened;
   const cand = actual.candidate;
   const encName = pairName(cand.codec, cand.accel);
@@ -247,7 +247,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
         break;
       case "log": say("goggles: " + m.line); break;
       case "info":
-        say(`tinkerglass: bridge v${m.info.version}, decoder=${["none", "software", "hardware"][m.info.decoder] ?? m.info.decoder}`);
+        say(`G3 Fusion: bridge v${m.info.version}, decoder=${["none", "software", "hardware"][m.info.decoder] ?? m.info.decoder}`);
         infoSeen?.(m.info.version);
         break;
       case "configure_ack": waiting.get(m.id)?.(m.status); waiting.delete(m.id); break;
@@ -297,7 +297,7 @@ export async function startStream(o: StreamOptions): Promise<StreamHandle> {
   if (status === -2) await abandon("panel closed");
   if (status !== CONFIGURE.READY)
     await abandon(status === CONFIGURE.UNSUPPORTED
-      ? "the bridge is already showing something else: close PC Display on the goggles and start it again"
+      ? "the bridge is already showing something else: close Remote Display on the goggles and start it again"
       : status < 0 ? "the bridge did not acknowledge the stream" : `the bridge refused the stream (status ${status})`);
   if (!running || o.signal?.aborted) await abandon("panel closed");
   o.signal?.addEventListener("abort", abortStream, { once: true });

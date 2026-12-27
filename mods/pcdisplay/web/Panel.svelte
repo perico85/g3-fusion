@@ -37,7 +37,25 @@
   let note = $state("");
   let canvas: HTMLCanvasElement | undefined = $state();
   let pose: PoseView | null = null;
+  let desktopApp = $state<{ version: string; url: string } | null>(null);
   const lifetime = new AbortController();
+
+  $effect(() => {
+    if (typeof fetch === "undefined") return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1200);
+    fetch("http://127.0.0.1:4174/api/hello", { signal: ctrl.signal, cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { version?: string; url?: string } | null) => {
+        if (d?.url) desktopApp = { version: d.version ?? "", url: d.url };
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(timer));
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  });
 
   // Cinema Mode (local movie file) state
   let videoEl: HTMLVideoElement | undefined = $state();
@@ -232,7 +250,7 @@
   {#if !webcodecs && !handle}
     <div class="note warn small">
       <strong>This browser has no WebCodecs video encoder.</strong>
-      <span>Use Chrome, Edge, or Brave (Android or desktop), or eyepiece-pc on a computer.</span>
+      <span>Use Chrome, Edge, or Brave (Android or desktop), or G3 Fusion Desktop on a computer.</span>
     </div>
   {:else if tab === "cinema"}
     <div class="note info small">
@@ -364,7 +382,26 @@
       </div>
     {/if}
   {:else}
-    <p class="small muted">Streams a screen or window of this computer to the goggles over USB-C. For daily PC use (lower latency, any GPU, opentrack output) use eyepiece-pc (<code>http://127.0.0.1:4174/</code>).</p>
+    {#if desktopApp}
+      <div class="note info small">
+        <strong>G3 Fusion Desktop v{desktopApp.version} running on this PC</strong>
+        <span>
+          Open the native control center for ~13 ms GPU capture, 100 Hz OpenTrack head tracking, Wi-Fi 5 GHz &amp; microSD DVR:
+          <a href={desktopApp.url} target="_blank" rel="noopener noreferrer">{desktopApp.url}</a>
+        </span>
+      </div>
+    {:else}
+      <div class="note info small">
+        <strong>Native PC App: G3 Fusion Desktop (Windows &amp; Linux)</strong>
+        <span>
+          Streams over USB-C (~13 ms NVENC/QSV/AMF) or Wi-Fi 5 GHz with 100 Hz OpenTrack head tracking, 3D SBS presets &amp; DVR downloader:
+          <a href="https://g3fusion.pedritapps.com/downloads/G3FusionDesktop-windows-x86_64.zip" target="_blank" rel="noopener noreferrer">Download Windows x64 (.zip)</a>
+          ·
+          <a href="https://github.com/perico85/g3-fusion/releases/tag/desktop-v1.0.0" target="_blank" rel="noopener noreferrer">All releases</a>.
+          Or stream right now from this browser below:
+        </span>
+      </div>
+    {/if}
     {#if !canCaptureScreen && !handle}
       <div class="note warn small">
         <strong>Desktop screen sharing needs a computer.</strong>

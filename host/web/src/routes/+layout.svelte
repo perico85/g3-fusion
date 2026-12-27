@@ -157,7 +157,7 @@
         <a href={resolve("/mods")}>{t("nav_mods")}</a>
         <a href={resolve("/about")}>{t("foot_about")}</a>
         <a href={REPO_URL} class="ext"><Icon name="github" size={15} /> GitHub</a>
-        <a href="https://github.com/tinkerglass-org/eyepiece-pc">eyepiece-pc</a>
+        <a href="{REPO_URL}/releases/tag/desktop-v1.0.0">G3 Fusion Desktop</a>
         <a href={CASA_URL}>{t("foot_casa_desc")}</a>
       </div>
     </div>

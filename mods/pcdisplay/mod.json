@@ -3,14 +3,17 @@
   "sdk": "^1.5.0",
   "id": "pcdisplay",
   "name": "Remote Display",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "summary": "1080p OLED screen for Mobile & PC: Wireless Android Screen Mirroring (G3 Fusion Cast APK), WebUSB Phone Cinema & 100 Hz PC Monitor.",
   "description": "Hardware-decoded H.264/HEVC display over USB-C or 5 GHz Wi-Fi (TCP :4175 + UDP :4176 discovery + HTTP :4178 DVR companion) using the goggles' VC8000D decoder and zero-copy VIDEO0 scan-out. Works with G3 Fusion Cast (Android APK) to mirror YouTube, browsers, VLC, Plex, Stremio and games wirelessly with 3DoF cinema, AMOLED black curtain and Bluetooth audio on your phone, plus PC screen share at 60/100 fps with 100 Hz IMU head tracking.",
   "authors": [{ "name": "Zuim" }],
   "license": "AGPL-3.0-or-later",
   "links": {
-    "source": "https://github.com/tinkerglass-org/tinkerglass/tree/main/mods/pcdisplay",
-    "companions": [{ "label": "eyepiece-pc (PC app)", "url": "https://github.com/tinkerglass-org/eyepiece-pc/releases" }]
+    "source": "https://github.com/perico85/g3-fusion/tree/main/mods/pcdisplay",
+    "companions": [
+      { "label": "G3 Fusion Desktop (Windows / Linux)", "url": "https://g3fusion.pedritapps.com/downloads/G3FusionDesktop-windows-x86_64.zip" },
+      { "label": "G3 Fusion Cast (Android APK)", "url": "https://g3fusion.pedritapps.com/downloads/G3FusionCast.apk" }
+    ]
   },
   "platforms": { "zv902": "1.0.1600" },
   "requires": { "core.display": "^1.0.0", "core.hub": "^1.0.0" },

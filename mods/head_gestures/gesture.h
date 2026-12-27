@@ -14,6 +14,7 @@
 
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -420,6 +421,55 @@ static inline int hg_detector_update(hg_detector *d, const hg_config *cfg,
     }
 
     return HG_GEST_NONE;
+}
+
+/* ---- DVR Toggle Feedback Formatting (shared with host unit tests) -------- */
+
+enum {
+    HG_REC_ERR_NO_SERVICE = -1,
+    HG_REC_ERR_STOPPING   = -2,
+    HG_REC_ERR_NO_SOURCE  = -1008
+};
+
+typedef struct hg_rec_feedback {
+    int ok;           /* 1 = started or stopped cleanly, 0 = refused / error */
+    int recording;    /* 1 = recording started, 0 = stopped / idle */
+    const char *title;
+    const char *sub;
+} hg_rec_feedback;
+
+static inline void hg_format_rec_feedback(int responded, int rec_err, int rec_action,
+                                          char *sub_buf, size_t sub_cap,
+                                          hg_rec_feedback *out) {
+    out->ok = 0;
+    out->recording = 0;
+    if (!responded) {
+        out->title = "DVR NO RESPONSE";
+        snprintf(sub_buf, sub_cap, "Preload bridge busy");
+    } else if (rec_err == HG_REC_ERR_NO_SOURCE) {
+        out->title = "DVR UNAVAILABLE";
+        snprintf(sub_buf, sub_cap, "No active video feed or microSD");
+    } else if (rec_err == HG_REC_ERR_STOPPING) {
+        out->title = "DVR BUSY";
+        snprintf(sub_buf, sub_cap, "Finishing previous recording...");
+    } else if (rec_err == HG_REC_ERR_NO_SERVICE) {
+        out->title = "DVR UNAVAILABLE";
+        snprintf(sub_buf, sub_cap, "Recorder service not ready");
+    } else if (rec_err != 0) {
+        out->title = "DVR ERROR";
+        snprintf(sub_buf, sub_cap, "DJI recorder error %d", rec_err);
+    } else if (rec_action) {
+        out->ok = 1;
+        out->recording = 1;
+        out->title = "DVR RECORDING";
+        snprintf(sub_buf, sub_cap, "1080p goggles capture active");
+    } else {
+        out->ok = 1;
+        out->recording = 0;
+        out->title = "DVR STOPPED";
+        snprintf(sub_buf, sub_cap, "Saved to microSD DCIM");
+    }
+    out->sub = sub_buf;
 }
 
 #endif /* HG_GESTURE_H */
