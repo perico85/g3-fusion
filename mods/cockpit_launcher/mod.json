@@ -54,10 +54,10 @@
     "launch_style": {
       "type": "enum",
       "label": "Display style",
-      "default": "Fullscreen",
+      "default": "Overlay card",
       "options": ["Fullscreen", "Overlay card"],
       "live": true,
-      "help": "Fullscreen: dedicated 1080p OLED console dashboard hiding DJI's menu underneath. Overlay card: translucent cockpit card floating over DJI's screen."
+      "help": "Overlay card: sleek floating cockpit card over DJI's screen (default). Fullscreen: dedicated 1080p OLED console dashboard."
     },
     "default_tab": {
       "type": "enum",

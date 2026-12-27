@@ -15,7 +15,7 @@
     void import("#web/demo.ts").then((m) => m.diagnosticsDemo(new URLSearchParams(location.search).get("demo") ?? "blocked"));
 </script>
 
-<svelte:head><title>tinkerglass — diagnostics</title></svelte:head>
+<svelte:head><title>G3 Fusion — diagnostics</title></svelte:head>
 
 <section class="wrap stack page">
   {#if !webusb && !connected && !demo}

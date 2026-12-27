@@ -18,7 +18,7 @@
 <div class="note warn">
   <Icon name="alert" />
   <strong>Update the goggles first</strong>
-  <span>They run tinkerglass {app.outdated?.version || app.status?.version || ""}, which this app can't manage any more. The update
+  <span>They run G3 Fusion {app.outdated?.version || app.status?.version || ""}, which this app can't manage any more. The update
     installs {app.bundle?.meta.version ?? "the current version"} with the same mods; your settings{app.bootState === "on" ? " and start at power-on" : ""} stay as they are.</span>
   <div><button class="primary" onclick={update} disabled={!!app.busy || !app.bundle}><Icon name="download" size={18} /> Update</button></div>
 </div>

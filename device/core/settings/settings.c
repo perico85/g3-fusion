@@ -888,7 +888,7 @@ static void build_mods(frame_t *f) {
 static const struct { int action, icon, danger; const char *label, *question, *consequence, *ok; } actions[] = {
     { ACT_REBOOT, TG_ICON_REBOOT, 1, "Reboot", "Reboot the goggles?", "The mods start again after the reboot.", "Reboot now" },
     { ACT_POWER_OFF, TG_ICON_SYSTEM, 1, "Power off", "Power off the goggles?", "The goggles turn off until you press the power button.", "Power off now" },
-    { ACT_NONE, TG_ICON_NONE, 0, "TINKERGLASS", NULL, NULL, NULL },
+    { ACT_NONE, TG_ICON_NONE, 0, "G3 FUSION", NULL, NULL, NULL },
     { ACT_STOP, TG_ICON_DISABLE, 0, "Stop until reboot", "Stop G3 Fusion?", "The mods stop now and start again after the next reboot. Settings stay.", "Stop" },
     { ACT_OFF, TG_ICON_UNINSTALL, 1, "Turn off permanently", "Turn off G3 Fusion?", "It stays off after reboots, until you turn it on from the PC.", "Turn off" },
 };

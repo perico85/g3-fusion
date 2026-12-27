@@ -190,7 +190,7 @@
       </div>
 
       <div class="card">
-        <h3>Tinkerglass files</h3>
+        <h3>G3 Fusion files</h3>
         <dl class="kv small">
           <dt>Installed</dt><dd>{summary.tinkerglass.installed ? "yes" : "no"}</dd>
           <dt>Layout</dt><dd>{summary.tinkerglass.layout}</dd>
@@ -212,14 +212,14 @@
 
     {#if summary.tinkerglass.vendorPaths.length}
       <div class="card danger-zone">
-        <h3>Remove tinkerglass</h3>
+        <h3>Remove G3 Fusion</h3>
         {#if app.busy}
           <p class="small" role="status"><strong>{app.busy}…</strong> Do not unplug the goggles or switch them off until this ends.</p>
         {:else if diagnostics.removed}
           <p class="small" role="status">The uninstall finished. The results on this page are from before it: run the scan again to see whether anything is left.</p>
         {:else}
-          <p class="muted small">Uninstalls tinkerglass, also one that no longer starts. Only its own files go; other mods need their own uninstaller.
-            Save the archive first: the uninstall deletes tinkerglass' state and crash records.</p>
+          <p class="muted small">Uninstalls G3 Fusion, also one that no longer starts. Only its own files go; other mods need their own uninstaller.
+            Save the archive first: the uninstall deletes G3 Fusion's state and crash records.</p>
           {#if !confirmRemove}
             <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={diagnostics.running}><Icon name="trash" size={18} /> Uninstall…</button></div>
           {:else}

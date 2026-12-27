@@ -12,7 +12,7 @@
     try {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([await app.report()], { type: "application/json" }));
-      a.download = `tinkerglass-report-${Date.now()}.json`;
+      a.download = `g3-fusion-report-${Date.now()}.json`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (e) { app.error = `report: ${e instanceof Error ? e.message : e}`; }

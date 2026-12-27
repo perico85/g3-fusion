@@ -20,7 +20,7 @@
   });
 </script>
 
-<svelte:head><title>tinkerglass — install mods</title></svelte:head>
+<svelte:head><title>G3 Fusion — install mods</title></svelte:head>
 
 <svelte:document onpointerdowncapture={blockedPress} />
 

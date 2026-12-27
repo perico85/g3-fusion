@@ -23,7 +23,7 @@
   const kept = $derived(prepared.changes.filter((change) => changeAction(change) === "keep"));
   const unchangedSummary = $derived.by(() => {
     const parts: string[] = [];
-    if (platform === "keep") parts.push("tinkerglass");
+    if (platform === "keep") parts.push("G3 Fusion");
     if (kept.length) parts.push(`${kept.length} ${kept.length === 1 ? "mod" : "mods"}`);
     return `Unchanged (${parts.join(" + ")})`;
   });
@@ -32,7 +32,7 @@
 {#snippet platformCard()}
   <li class="change">
     <div class="change-head">
-      <div class="title"><strong>tinkerglass</strong><span class="small muted">platform</span></div>
+      <div class="title"><strong>G3 Fusion</strong><span class="small muted">platform</span></div>
       <span class="pill" class:idle={platform === "keep"} class:warn={platform === "downgrade"}
         class:accent={platform === "install" || platform === "update"}>{platformLabels[platform]}</span>
     </div>

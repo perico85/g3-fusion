@@ -457,7 +457,7 @@ test("System: groups actions and shows a distinct icon for each", () => {
   const r = root();
   const items = last(r, SYSTEM).items;
   assert.deepEqual(items.map((i) => i.label),
-    ["Reboot", "Power off", "TINKERGLASS", "Stop until reboot", "Turn off permanently"]);
+    ["Reboot", "Power off", "G3 FUSION", "Stop until reboot", "Turn off permanently"]);
   const actionIcons = items.filter((i) => i.icon);
   assert.equal(actionIcons.length, 4);
   assert.equal(new Set(actionIcons.map((i) => i.icon)).size, 4);
@@ -803,7 +803,7 @@ test("the network page shows the hotspot password and the join name, never the j
   const network = validateManifest(JSON.parse(readFileSync(join(REPO, "mods/network/mod.json"), "utf8")));
   const r = root(undefined, bundle(network));
   const strings = () => of(last(r, `${RAIL},OK`), K.ROW).map((i) => [i.label, i.value]);
-  assert.deepEqual(strings(), [["Hotspot name", "tinkerglass"], ["Hotspot password", "tinkerglass"], ["Hotspot country", "US"]]);
+  assert.deepEqual(strings(), [["Hotspot name", "G3Fusion"], ["Hotspot password", "g3fusion123"], ["Hotspot country", "US"]]);
   writeFileSync(join(r, "data/tinkerglass/config/network.conf"), "ap_psk=a long passphrase\n");
   assert.deepEqual(strings()[1], ["Hotspot password", "a long passphrase"]);
   writeFileSync(join(r, "data/tinkerglass/config/network.conf"), "mode=join\n");

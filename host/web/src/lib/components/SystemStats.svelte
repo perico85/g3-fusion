@@ -31,13 +31,13 @@
         {@const own = Math.min(r.own, r.used)}
         <div class="name mono">{r.label}</div>
         <div class="bar" class:warn={pct >= 80 && !r.fixed} class:bad={pct >= 95 && !r.fixed} role="meter" aria-label={r.label} aria-valuemin="0" aria-valuemax="100" aria-valuenow={pct}>
-          {#if own}<span class="own" style:width="{(own / r.total) * 100}%" title="tinkerglass: {formatKb(own)}"></span>{/if}
+          {#if own}<span class="own" style:width="{(own / r.total) * 100}%" title="G3 Fusion: {formatKb(own)}"></span>{/if}
           <span style:width="{((r.used - own) / r.total) * 100}%" title="{own ? "Everything else" : "In use"}: {formatKb(r.used - own)}"></span>
         </div>
         <div class="muted">{pct}% · {r.detail}</div>
         {#if own || r.purpose}
           <div class="purpose muted">
-            {#if own}<span class="key"><i aria-hidden="true"></i>tinkerglass {formatKb(own)}</span>{/if}
+            {#if own}<span class="key"><i aria-hidden="true"></i>G3 Fusion {formatKb(own)}</span>{/if}
             {#if r.purpose}<span>{r.purpose}</span>{/if}
           </div>
         {/if}

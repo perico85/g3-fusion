@@ -131,7 +131,7 @@
     {#if app.finalCheck && app.progress}<Working slim />{/if}
     <div class="chips">
       <span class="chip" class:warn={!fwOk}><Icon name={fwOk ? "check" : "alert"} size={15} /> Firmware {app.fw?.version ?? "unknown"}{fwOk ? "" : " · untested"}</span>
-      <span class="chip"><Icon name="chip" size={15} /> tinkerglass {s?.version ?? ""}{s?.ram ? " · try" : ""}{#if s?.ram}
+      <span class="chip"><Icon name="chip" size={15} /> G3 Fusion {s?.version ?? ""}{s?.ram ? " · try" : ""}{#if s?.ram}
           <button class="link" onclick={app.endTry} disabled={!!app.busy}
             title="Ends the temporary install now, as a restart would: the stock UI comes back and the installed version on the goggles is current again.">End try</button>{/if}</span>
       {#if s?.battery}
@@ -151,7 +151,7 @@
         <button class="link" onclick={app.disconnect} disabled={!!app.busy}
           title="Lets go of USB/ADB so other programs can use the goggles. Nothing on them changes.">{t("ov_btn_disconnect")}</button></span>
       {#if app.usbStock}
-        <span class="chip warn" title="PC apps (eyepiece-pc, the PC Display panel) need the tinkerglass USB mode. A power-on start enters it by itself; this does it now, until the goggles restart."><Icon name="alert" size={15} /> DJI USB mode
+        <span class="chip warn" title="PC apps (eyepiece-pc, the PC Display panel) need the G3 Fusion USB mode. A power-on start enters it by itself; this does it now, until the goggles restart."><Icon name="alert" size={15} /> DJI USB mode
           <button class="link" onclick={app.switchUsb} disabled={!!app.busy}>Switch for PC apps</button></span>
       {:else if app.usbRestart}
         <span class="chip warn" title="This update changed the USB layout; the goggles still run the previous USB rules until they restart."><Icon name="alert" size={15} /> Restart the goggles once to use the new USB mode</span>
@@ -192,7 +192,7 @@
       {#if upd.changed.length || upd.core}
         <ul class="small">
           {#each upd.changed as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
-          {#if upd.core}<li>tinkerglass' core</li>{/if}
+          {#if upd.core}<li>G3 Fusion core</li>{/if}
         </ul>
       {/if}
       {#if upd.gone.length}<span>Not in this version any more{IS_DEV ? "" : ", so the update removes it"}: <strong>{upd.gone.join(", ")}</strong>.</span>{/if}
@@ -216,7 +216,7 @@
       {#if down.changed.length || down.core}
         <ul class="small">
           {#each down.changed as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
-          {#if down.core}<li>tinkerglass' core</li>{/if}
+          {#if down.core}<li>G3 Fusion core</li>{/if}
         </ul>
       {/if}
       {#if down.gone.length}<span>Not in this version: <strong>{down.gone.join(", ")}</strong>. It is left out; its settings stay on the goggles.</span>{/if}

@@ -35,7 +35,7 @@
 <div class="card">
   <div class="row">
     <select id="log-source" bind:value={source} aria-label="Log">
-      <option value="tinkerglass">tinkerglass log</option>
+      <option value="tinkerglass">G3 Fusion log</option>
       <option value="bridge">PC Display bridge</option>
       <option value="pc">this computer</option>
     </select>

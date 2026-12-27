@@ -75,8 +75,8 @@
 <svelte:head>
   <title
     >{manifest
-      ? `${manifest.name} — tinkerglass`
-      : "Mod details — tinkerglass"}</title
+      ? `${manifest.name} — G3 Fusion`
+      : "Mod details — G3 Fusion"}</title
   >
 </svelte:head>
 

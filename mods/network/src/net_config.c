@@ -14,8 +14,8 @@
 #include "tg_contract.h"
 #include "tg_network_contract.h"
 
-#define DEFAULT_SSID "tinkerglass"
-#define DEFAULT_PSK "tinkerglass"
+#define DEFAULT_SSID "G3Fusion"
+#define DEFAULT_PSK "g3fusion123"
 #define DEFAULT_CHANNEL 6
 static const int CHANNELS_5G[] = { 36, 40, 44, 48 };
 #define CONFIG_MAX 8192
@@ -124,7 +124,11 @@ static int bad_text(const char *s, int ascii) {
 int net_cfg_check(const net_cfg_t *c, char *err, size_t n) {
     if (c->source == CFG_UNREADABLE) return net_fail(err, n, "cannot read the complete network settings");
     size_t sl = strlen(c->ssid), pl = strlen(c->psk);
-    if (sl < 1 || sl > TG_WIFI_SSID_MAX) return net_fail(err, n, "ssid must be 1 to %d bytes", TG_WIFI_SSID_MAX);
+    if (sl < 1 || sl > TG_WIFI_SSID_MAX) {
+        if (c->mode == NET_JOIN && sl < 1)
+            return net_fail(err, n, "ssid must be 1 to %d bytes — set Wi-Fi name & password in Web App (or switch Mode to Hotspot)", TG_WIFI_SSID_MAX);
+        return net_fail(err, n, "ssid must be 1 to %d bytes", TG_WIFI_SSID_MAX);
+    }
     if (bad_text(c->ssid, 0)) return net_fail(err, n, "ssid cannot contain quotes, backslashes or control characters");
     if (pl && (pl < TG_WIFI_PSK_MIN || pl > TG_WIFI_PSK_MAX))
         return net_fail(err, n, "psk must be empty (open network) or %d to %d characters", TG_WIFI_PSK_MIN, TG_WIFI_PSK_MAX);

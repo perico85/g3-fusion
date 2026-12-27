@@ -78,6 +78,8 @@ enum {
     ACT_PERS_GEST_LEFT,
     ACT_PERS_GEST_RIGHT,
     ACT_PERS_GEST_ANGLE,
+    ACT_PERS_BOOT_OPEN,
+    ACT_PERS_LAUNCH_STYLE,
     ACT_TIMER_START_LAP,
     ACT_TIMER_PAUSE,
     ACT_TIMER_RESET,
@@ -311,6 +313,7 @@ typedef struct {
     int sound, boot_sound, volume;
     int osd_font, osd_icons, goggles_font;
     int gest_mode, gest_left, gest_right, gest_angle;
+    int boot_open, launch_fullscreen;
     int needs_reload;
 } pers_t;
 
@@ -323,8 +326,8 @@ static void pers_load(pers_t *p) {
     p->shape = cl_find_option(CL_SHAPES, CL_NSHAPES, v, 0);
 
     cfg_path(fp, sizeof fp, "background");
-    cl_conf_get(fp, "picture", v, sizeof v, "tinkerglass");
-    p->wallpaper = cl_find_option(CL_WALLPAPERS, CL_NWALLPAPERS, v, 0);
+    cl_conf_get(fp, "picture", v, sizeof v, "Fusion");
+    p->wallpaper = cl_find_option(CL_WALLPAPERS, CL_NWALLPAPERS, v, 1);
 
     cfg_path(fp, sizeof fp, "sounds");
     cl_conf_get(fp, "sound", v, sizeof v, "Wood");
@@ -355,6 +358,12 @@ static void pers_load(pers_t *p) {
     p->gest_angle = atoi(v);
     if (p->gest_angle < 20) p->gest_angle = 20;
     if (p->gest_angle > 55) p->gest_angle = 55;
+
+    cfg_path(fp, sizeof fp, "cockpit_launcher");
+    cl_conf_get(fp, "open_on_boot", v, sizeof v, "1");
+    p->boot_open = strcmp(v, "0") && strcmp(v, "false") && strcmp(v, "off");
+    cl_conf_get(fp, "launch_style", v, sizeof v, "Overlay card");
+    p->launch_fullscreen = !strcmp(v, "Fullscreen");
 }
 
 static int save_conf_key(const char *mod, const char *key, const char *val) {
@@ -498,7 +507,7 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
     }
 
     add_row((tg_ui_item){
-        .label = "G3 Fusion Console & All Settings",
+        .label = "Mod Settings (Wi-Fi, Analog, Logs)",
         .detail = strf("Theme: %s · Sound: %s", CL_THEMES[pers->theme], CL_SOUNDS[pers->sound]),
         .kind = TG_ITEM_SUBMENU,
         .icon = TG_ICON_SETTINGS,
@@ -506,6 +515,21 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
 }
 
 static void build_personalize_tab(const pers_t *p) {
+    add_row((tg_ui_item){ .label = "BOOT LAUNCHER", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });
+    add_row((tg_ui_item){
+        .label = "Auto-Open on Boot",
+        .detail = "Open G3 Boot Launcher once when goggles turn on",
+        .value = p->boot_open ? "On" : "Off",
+        .kind = TG_ITEM_CHOICE,
+        .tag = "live",
+    }, (row_meta){ ACT_PERS_BOOT_OPEN, 0, NULL });
+    add_row((tg_ui_item){
+        .label = "Launcher Display Style",
+        .detail = "Overlay card (compact) or Fullscreen (takes effect on next open)",
+        .value = p->launch_fullscreen ? "Fullscreen" : "Overlay card",
+        .kind = TG_ITEM_CHOICE,
+    }, (row_meta){ ACT_PERS_LAUNCH_STYLE, 0, NULL });
+
     add_row((tg_ui_item){ .label = "LOOK & FEEL (LIVE)", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });
     if (g_has.themes) {
         add_row((tg_ui_item){
@@ -923,7 +947,7 @@ int main(int argc, char **argv) {
     /* Read our own display style & start tab */
     char my_cfg[300], style_v[32], tab_v[32];
     cfg_path(my_cfg, sizeof my_cfg, "cockpit_launcher");
-    cl_conf_get(my_cfg, "launch_style", style_v, sizeof style_v, "Fullscreen");
+    cl_conf_get(my_cfg, "launch_style", style_v, sizeof style_v, "Overlay card");
     cl_conf_get(my_cfg, "default_tab", tab_v, sizeof tab_v, "Launch");
 
     int use_popup = !strcmp(style_v, "Overlay card");
@@ -1116,7 +1140,7 @@ int main(int argc, char **argv) {
         }
 
         row_meta m = (sel >= 0 && sel < g_nrows) ? g_meta[sel] : (row_meta){ ACT_NONE, 0, NULL };
-        int is_adjust = (m.kind >= ACT_PERS_THEME && m.kind <= ACT_PERS_GEST_ANGLE);
+        int is_adjust = (m.kind >= ACT_PERS_THEME && m.kind <= ACT_PERS_LAUNCH_STYLE);
         if (key == TG_UI_LEFT && !is_adjust) {
             focus = 0;
             continue;
@@ -1263,6 +1287,15 @@ int main(int argc, char **argv) {
                     r = save_conf_key("head_gestures", "angle_deg", ab);
                     changed = 1;
                 }
+            } else if (m.kind == ACT_PERS_BOOT_OPEN) {
+                pers.boot_open = !pers.boot_open;
+                r = save_conf_key("cockpit_launcher", "open_on_boot", pers.boot_open ? "1" : "0");
+                changed = 1;
+            } else if (m.kind == ACT_PERS_LAUNCH_STYLE) {
+                pers.launch_fullscreen = !pers.launch_fullscreen;
+                r = save_conf_key("cockpit_launcher", "launch_style",
+                                  pers.launch_fullscreen ? "Fullscreen" : "Overlay card");
+                changed = 1;
             }
 
             if (changed) {
