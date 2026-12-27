@@ -56,12 +56,32 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 | **UI Themes** (`themes`) | `1.1.0` | G3, N3 | Yes | **NEW:** Live color palette & widget shape engine (`TG_PALETTE_VERSION_STYLED`). **14 curated interfaces**: **Fusion Emerald**, **Material You**, **Antigravity**, **macOS Sequoia**, **PlayStation PS5**, **VisionOS Glass**, **Steam Deck**, **Raven Crimson**, **Cyberpunk Neon**, **Tactical Amber**, **OLED Pure Black**, **Arctic Blue**, **Retro 95** (beveled 3D panels, checkboxes & trackbars), and stock **Tinkerglass**, plus Rounded / Sharp / Retro Bevel overrides and live Web Panel. |
 | **Background** (`background`) | `4.7.0` | G3, N3 | Yes | **ENHANCED:** **10 OLED-calibrated dark 1920×1080 wallpapers** (`tinkerglass`, `Fusion`, `Cockpit`, `Carbon`, `Cyber`, `Crimson`, `Stealth`, `Aurora`, `Stars`, `Contours`), strict hardware-JPEG compliance & dark menu contrast zones, plus custom image upload straight from your browser. |
 | **Sounds** (`sounds`) | `1.4.0` | G3 | Yes | **ENHANCED:** **9 piezo button sound packs** (`Soft click`, `Chime`, `Bubble`, `Wood`, `Tick`, plus new `Fusion`, `Cyber`, `Retro`, `Tactical`), **5 custom startup/boot chimes** (`Fusion rise`, `Raven pulse`, `Retro power-up`, `Cockpit ready`, `Soft chime`) played asynchronously on startup, and live 10–200% buzzer volume scaling. |
-| **Analog FPV — Fusion Pro** (`analog`) | `0.3.2` | G3 | Optional (`BETA`) | **ENHANCED:** 5.8 GHz 4-antenna analog receiver upgraded with **M2M4 SNR weighting + phase-aligned CP 4-antenna combiner** (`cp_hook.bin`), **continuous fractional `media0_pll` panel clock trim** (eliminates periodic OLED blink/re-lock), and **peak-memory + anti-hunting heat** in `fastgain` (`radio_hook.bin`). |
-| **Raven Analog — QuadFusion** (`twotoz_analog`) | `0.2.0` | G3 | Optional (`BETA`) | **ENHANCED:** Alternative 4-antenna 5.8 GHz analog receiver from Raven upgraded with **phase-impulse FM click suppression**, **steady black level**, **5-tap pre-discriminator IQ channel filter**, **hardware `fsqrt` SmartColor + 128-bit NEON memcpy**, and **2.4 GHz GFSK silencing** during analog mode. |
+| **Analog FPV — G3 Fusion** (`analog`) | `0.4.0` | G3 | Optional (`BETA`) | **MERGED (Tinkerglass + Raven):** One unified 5.8 GHz 4-antenna analog receiver fusing Tinkerglass's open-source Sparrow2 hooks, 7-tap NEON I/Q channel filter, 2-line NEON comb filter, OSD-aware cubic scaler & beam-chasing with Raven's **M2M4 + 4×4 Hermitian covariance combiner** (both CP core `cp_hook.bin` and ARM64 fallback `mrc4.c`), **continuous fractional `media0_pll` panel trim**, **peak-memory anti-hunting FastGain**, **Dual-Stage Hybrid declicker** (local-baseline phase impulses + Q13 2π FM clicks), **SmartColor + 2nd-order Burst Flywheel** (0% grey flicker, 10 MHz SSB curve), **SNR-Adaptive 7-tap Gaussian PQ**, **Auto 0 / 7.5 IRE NTSC setup**, and **Field IQM steady black**. |
+| **Raven Analog — Standalone** (`twotoz_analog`) | `0.2.0` | G3 | Optional (`BETA`) | Standalone Raven QuadFusion binary build kept as an optional alternative (all core Raven DSP stages are now merged directly into **Analog FPV — G3 Fusion** above). |
 | **Screen Cast** (`screencast`) | `0.5.0` | G3 | Optional (`BETA`) | Stream live goggles video (drone feed + OSD or clean camera) over USB or Wi-Fi to your PC or browser. |
 | **OSD Fonts** (`osd_fonts`) | `0.4.0` | G3 | Optional | High-definition MSP DisplayPort OSD font packs for Betaflight, INAV, ArduPilot, and Kiss with live browser upload panel. |
 | **Aircraft List** (`aircraft_list`) | `1.1.2` | G3 | Optional | Hide aircraft you don't fly from DJI's *Select Aircraft* menu (live toggle per model). |
 | **Network** (`network`) | `0.3.0` | G3 | Optional (`BETA`) | Configure a 2.4/5 GHz Wi-Fi hotspot on the goggles or join an existing Wi-Fi network for wireless Screen Cast & debugging. |
+
+---
+
+## Unified Analog Decoder (Tinkerglass + Raven) — Synthetic A/B Benchmark
+
+Rather than forcing pilots to choose between Tinkerglass and Raven, **`analog` (`0.4.0`)** merges the strongest DSP stages of both open-source projects into **one unified receiver** (keeping Tinkerglass's open-source Sparrow2 C hooks, 7-tap NEON I/Q filter, 2-line NEON comb filter, OSD-aware cubic scaler & beam-chasing, and fusing in Raven's M2M4 4×4 covariance combiner, continuous `media0_pll` clock trim, peak-memory FastGain, SmartColor + 2nd-order Burst Flywheel, SNR-adaptive 7-tap Gaussian PQ, Auto 0/7.5 IRE NTSC setup, Field IQM steady black, plus a new Dual-Stage Hybrid click+impulse suppressor).
+
+Verified on every CI run by [`mods/analog/test/fusion_bench_test.c`](mods/analog/test/fusion_bench_test.c):
+
+| Synthetic RF Scenario | Baseline (Tinkerglass) | Merged **G3 Fusion (`analog` 0.4.0)** | Measured Gain |
+| :--- | :--- | :--- | :--- |
+| **Mixed 2π FM clicks + phase impulses** | `30.96 dB` PSNR (`1453` bad px) | **`46.33 dB` PSNR (`80` bad px)** | **`+15.38 dB`**, 18× fewer glitches (0 false edits on clean) |
+| **NTSC burst corruption (1 in 8 lines)** | `11.4%` grey lines, RMSE `58.59` | **`0.0%` grey lines, RMSE `5.10`** | **Zero grey flicker**, 11.5× lower colour error |
+| **PAL burst corruption (1 in 8 lines)** | `11.0%` grey lines, RMSE `40.51` | **`0.0%` grey lines, RMSE `5.45`** | **Zero grey flicker**, 7.4× lower colour error |
+| **Modern 0 IRE FPV camera (3 & 6 IRE bars)** | `0 / 0` (shadows crushed at fixed 7.5 IRE) | **`7 / 15`** (auto-detected `0.0005`) | Shadow detail preserved without user setup |
+| **Low-SNR RF link (~15 dB)** | `17.09 dB` PSNR (fixed sharp LPF) | **`21.69 dB` PSNR** (`0` filter on clean 47 dB) | **`+4.60 dB`** weak-link gain, zero clean softening |
+| **30-line one-sided back-porch burst** | `9.28` luma ripple | **`0.28` luma ripple** | **33× reduction** via Field IQM blank & span clamp |
+| **4-antenna 120° fading handoff (`mrc4.c`)** | Reference jump on 2× power switch | **Max seam `2 / 256` turn** | Phase-continuous M2M4 + 4×4 covariance on ARM64 too |
+
+> *Note: synthetic host tests verify DSP math and regressions; always validate first on physical hardware with **Just try it (RAM)** before enabling auto-start.*
 
 ---
 
