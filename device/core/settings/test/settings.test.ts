@@ -1106,16 +1106,14 @@ test("navigation hints render keycaps on the rail, settings page and dropdown", 
   assert.ok(count(join(dir, "f-03.ppm"), 760, 955, 778, 959, muted) > 0, "Change begins with a capital");
 });
 
-test("the rail's mark is the SVG's: two lenses, the front one with a dot, a teal to blue gradient, the back one faded", () => {
+test("the rail's mark is G3 Fusion's: an accent tile turning blue, a lens ring with the fusion dot", () => {
   const dir = mkdtempSync(join(TMP, "frames-"));
   run(root(), "", join(dir, "f-%02d.ppm"));
   const at = pixels(lastFrame(dir, "f-"));
-  assert.deepEqual(at(405, 132), [0x5f, 0xd4, 0xc4], "the dot sits in the front lens's centre");
-  const [, topG] = at(394, 122), [, , lowB] = at(416, 143);
-  assert.ok(topG >= 0xc8, "the ring starts teal at its top left");
-  assert.ok(lowB >= 0xe0, "and ends blue at its bottom right");
-  const [, backG] = at(437, 132), [, frontG] = at(391, 132);
-  assert.ok(backG > 0x40 && backG < frontG - 40, "the back ring is the same colour at 45 %");
+  assert.deepEqual(at(407, 134), [0x06, 0x23, 0x20], "the dot, in accent ink, sits in the tile's centre");
+  assert.deepEqual(at(391, 134), [0x5f, 0xd4, 0xc4], "the tile's left half is the accent");
+  assert.deepEqual(at(424, 134), [0x5a, 0xb4, 0xf0], "and its right half the mark's blue");
+  assert.deepEqual(at(406, 123), [0x06, 0x23, 0x20], "the lens ring is drawn in accent ink");
 });
 
 test("the rail previews a category while it has the keys, and Right opens it", () => {

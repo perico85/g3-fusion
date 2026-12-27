@@ -8,7 +8,7 @@ PC ──link stream (core.link)──► pcdisplay_bridge ──► VC8000D dec
 PC ◄──────── head pose / frame stats ──── pcdisplay_bridge ◄── hub (core.hub) ◄── MCU head attitude (100 Hz)
 ```
 
-The mod adds a **PC Display** page to the tinkerglass console's Mods (More → tinkerglass → Mods); OK
+The mod adds a **PC Display** page to the tinkerglass console's Mods (More → G3 Fusion → Mods); OK
 on its first row starts `pcdisplay_bridge -b`. Home only shows its status; it starts nothing.
 The bridge receives H.264/HEVC from the PC, decodes it in hardware, scans it
 out on the VIDEO0 plane below the UI, and streams the head orientation back on
@@ -31,7 +31,7 @@ head tracking).
 
 ## Usage
 
-1. On the goggles: **More → tinkerglass → Mods → PC Display** opens its page; OK on its first row
+1. On the goggles: **More → G3 Fusion → Mods → PC Display** opens its page; OK on its first row
    (**PC Display**) starts the bridge, which shows a waiting screen until a PC connects. Do this before
    connecting from the PC.
 2. On the PC: the web app's PC Display panel, or `eyepiece-pc` with "Use running bridge"

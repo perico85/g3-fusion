@@ -16,6 +16,25 @@ It brings together the best modular architecture, USB tooling, and native UI app
 
 ---
 
+## G3 Boot Launcher — Live Showcase
+
+Your own console-style cockpit, opening at power-on before DJI's interface. Every frame below is rendered by the real on-goggle UI code (`mods/cockpit_launcher/cockpit_app.c` + `device/lib/ui`, built for the host with `-DTG_HOST`), not a mock-up.
+
+[![G3 Boot Launcher walkthrough — click for the full HD video](docs/showcase/g3-boot-launcher-preview.gif)](https://g3fusion.pedritapps.com/showcase/g3-boot-launcher.mp4)
+
+▶ **Full HD video (1280×720, 30 fps, 33 s):** [watch online](https://g3fusion.pedritapps.com/showcase/g3-boot-launcher.mp4) · [download from this repo](host/web/static/showcase/g3-boot-launcher.mp4)
+
+| | | |
+| :---: | :---: | :---: |
+| ![Launch](host/web/static/showcase/01-launch.webp) | ![Personalize](host/web/static/showcase/02-personalize-ps5.webp) | ![Theme picker](host/web/static/showcase/03-theme-picker.webp) |
+| **Launch** · Fusion Emerald | **Personalize** · PlayStation PS5 | **14 live themes** · Antigravity |
+| ![Retro 95](host/web/static/showcase/04-retro95.webp) | ![Lap Timer](host/web/static/showcase/05-laptimer.webp) | ![Checklist](host/web/static/showcase/06-checklist.webp) |
+| **Retro 95** bevel style | **FPV Lap Timer** · macOS Sequoia | **Pre-Flight Checklist** · Material You |
+| ![Spectrum](host/web/static/showcase/07-spectrum.webp) | ![Media](host/web/static/showcase/08-media.webp) | ![System](host/web/static/showcase/09-system.webp) |
+| **5.8 GHz Spectrum** · Tactical Amber | **MicroSD DVR browser** · VisionOS Glass | **Live System telemetry** · Steam Deck |
+
+---
+
 ## Supported Hardware & Firmware
 
 | Goggles Model | Platform ID | Firmware | Install Layout | Support Status |
@@ -65,7 +84,7 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 3. Click **Open Installer → Connect Goggles**, select the mods you want, and click:
    - **Just try it (RAM · until restart)** on G3 to test everything non-destructively in RAM first, or
    - **Install** for a persistent installation (you can toggle **Start at power-on** independently afterward).
-4. On the goggles, navigate to **More → tinkerglass** to switch themes, wallpapers, boot chimes, analog receivers, and mod settings live.
+4. On the goggles, navigate to **More → G3 Fusion** to switch themes, wallpapers, boot chimes, analog receivers, and mod settings live.
 
 ---
 

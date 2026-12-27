@@ -428,46 +428,21 @@ static uint32_t title_band(tg_ui *ui, int x, int y, int w, int h, uint32_t plain
     return STYLE(title_text);
 }
 
-/* The mark of docs/images/mark.svg, its front lens `size` px wide at (x, y); the back lens lies
- * 132/248 of that to the right. The back ring is drawn last, at 45 %, so it shows over the front
- * one where they cross, as in the SVG. The rings' gradient runs corner to corner of the ring's
- * 208-unit box (the SVG's objectBoundingBox), 248 units with the stroke. */
-static uint32_t mark_color(tg_ui *ui, float t) {
-    uint32_t c = 0;
-    for (int sh = 0; sh < 24; sh += 8) {
-        float a = (C_ACCENT >> sh) & 255, b = (C_MARK_END >> sh) & 255;
-        c |= (uint32_t)(a + (b - a) * t + 0.5f) << sh;
-    }
-    return 0xff000000u | c;
-}
-
-static float clamp01(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-
-static void mark_lens(tg_ui *ui, float cx, float cy, float u, int ring_only, unsigned alpha) {
-    int x0 = (int)(cx - 124 * u) - 1, x1 = (int)(cx + 124 * u) + 2;
-    int y0 = (int)(cy - 124 * u) - 1, y1 = (int)(cy + 124 * u) + 2;
-    if (!touch(ui, x0, y0, x1 - x0, y1 - y0,
-               mix(mix(4, (uint64_t)C_ACCENT << 32 | C_MARK_END), (uint64_t)alpha << 1 | (unsigned)ring_only))) return;
-    const ui_box c = ui->clip;
-    for (int py = y0; py < y1; py++) {
-        if (py < c.y0 || py >= c.y1) continue;
-        for (int px = x0; px < x1; px++) {
-            if (px < c.x0 || px >= c.x1) continue;
-            float dx = px + 0.5f - cx, dy = py + 0.5f - cy, d = sqrtf(dx * dx + dy * dy);
-            float ring = clamp01(0.5f + 20 * u - fabsf(d - 104 * u));
-            float t = clamp01(((dx + 104 * u) + (dy + 104 * u)) / (416 * u));
-            if (ring > 0) blend(&ui->px[(size_t)py * TG_UI_W + px], (mark_color(ui, t) & 0xffffffu) | alpha << 24, (unsigned)(ring * 255));
-            float dot = ring_only ? 0 : clamp01(0.5f + 38 * u - d);
-            if (dot > 0) blend(&ui->px[(size_t)py * TG_UI_W + px], C_ACCENT, (unsigned)(dot * 255));
-        }
-    }
-}
-
+/* The G3 Fusion mark: a rounded accent tile, `size` px square at (x, y), holding one lens ring
+ * in the tile's ink with the fusion dot in its middle. Keeps the theme's accent, so it follows
+ * every palette. */
 static void brand_mark(tg_ui *ui, int x, int y, int size) {
-    float u = size / 248.0f, cy = y + size / 2.0f;
-    mark_lens(ui, x + size / 2.0f, cy, u, 0, 255);
-    mark_lens(ui, x + size / 2.0f + 132 * u, cy, u, 1, 115);
+    int r = size * 3 / 10;
+    tg_ui_rect(ui, x, y, size, size, r, C_ACCENT);
+    tg_ui_rect(ui, x + size / 2, y, size - size / 2, size, r, C_MARK_END);
+    tg_ui_rect(ui, x + size / 2, y, size / 4, size, 0, C_MARK_END);
+    int ring = size * 5 / 8, rx = x + (size - ring) / 2, ry = y + (size - ring) / 2;
+    int th = size / 9 > 2 ? size / 9 : 2;
+    tg_ui_outline(ui, rx, ry, ring, ring, ring / 2, th, C_ACCENT_INK);
+    int dot = size / 5 > 4 ? size / 5 : 4;
+    tg_ui_rect(ui, x + (size - dot) / 2, y + (size - dot) / 2, dot, dot, dot / 2, C_ACCENT_INK);
 }
+#define G3F_BRAND "G3 Fusion"
 
 #define PANEL_X 400
 #define PANEL_W 1120
@@ -502,8 +477,8 @@ void tg_ui_message(tg_ui *ui, const char *title, const char *text) {
         tg_ui_gradient(ui, C_BG_TOP, C_BG_BOTTOM);
     }
     int bx = PANEL_X, by = 150;
-    brand_mark(ui, bx, by + 4, 56);
-    text_fit(ui, TG_FONT_TITLE, bx + 114, by - 2, title, PANEL_W - 114, C_TEXT);
+    brand_mark(ui, bx, by + 4, 64);
+    text_fit(ui, TG_FONT_TITLE, bx + 96, by - 2, title, PANEL_W - 96, C_TEXT);
     if (text) text_fit(ui, TG_FONT_BODY, PANEL_X, by + 110, text, PANEL_W, C_MUTED);
 }
 
@@ -1241,8 +1216,8 @@ static void pane_draw(tg_ui *ui, const tg_ui_screen *s) {
     tg_ui_rect(ui, rail.x, rail.y, rail.w, rail.h, 28, C_RAIL);
     edge(ui, rail.x, rail.y, rail.w, rail.h, 28, 1, C_LINE, 1);
     int bx = rail.x + 22, by = rail.y + 18;
-    brand_mark(ui, bx, by + 1, 34);
-    tg_ui_text(ui, TG_FONT_STRONG, bx + 64, by - 2, "tinkerglass", C_TEXT);
+    brand_mark(ui, bx, by + 1, 38);
+    tg_ui_text(ui, TG_FONT_STRONG, bx + 54, by - 2, G3F_BRAND, C_TEXT);
     tg_ui_rect(ui, rail.x + 22, rail.y + 74, rail.w - 44, 1, 0, C_LINE);
     for (int i = 0; i < s->ntabs && i < 8; i++) {
         pb t = { rail.x + 12, rail.y + 92 + i * (TAB_H + TAB_GAP), rail.w - 24, TAB_H };

@@ -99,7 +99,7 @@
     {/each}
   </div>
 
-  <p class="small muted">Applies live on the goggles' mod console and menus. Also selectable on the goggles: More → tinkerglass → Mods → UI Themes.</p>
+  <p class="small muted">Applies live on the goggles' mod console and menus. Also selectable on the goggles: More → G3 Fusion → Mods → UI Themes.</p>
   {#if error}<p class="small" role="alert">{error}</p>{/if}
 </div>
 

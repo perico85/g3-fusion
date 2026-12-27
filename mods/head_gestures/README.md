@@ -33,7 +33,7 @@ Trigger quick actions without taking your hands off the radio sticks.
 
 ## Important Compatibility Note (Avata 2 Native Head Tracking)
 
-`core.hub` shares the MCU attitude bus (`test:3`) with DJI's native Head Tracking. When flying standard FPV quads (O3/O4 Air Unit or Analog) where DJI Head Tracking is off, `head_gestures` operates with zero interference. If you fly an Avata 2 with DJI's stock gimbal Head Tracking, switch **Head Gestures** off on `More → tinkerglass → Mods → Head Gestures` first — closing the subscriber immediately releases `test:3` back to DJI.
+`core.hub` shares the MCU attitude bus (`test:3`) with DJI's native Head Tracking. When flying standard FPV quads (O3/O4 Air Unit or Analog) where DJI Head Tracking is off, `head_gestures` operates with zero interference. If you fly an Avata 2 with DJI's stock gimbal Head Tracking, switch **Head Gestures** off on `More → G3 Fusion → Mods → Head Gestures` first — closing the subscriber immediately releases `test:3` back to DJI.
 
 ## Bench Testing Recommendation
 

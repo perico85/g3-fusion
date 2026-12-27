@@ -788,7 +788,7 @@ tinkerglass settings app, the web app's form for a mod's `config` stays as the f
 | Changes to DJI's own screens | only entries in DJI's menus (`core.menu`) and narrow hooks (`background`) | patching DJI's widget objects per mod breaks with every firmware and takes the stock UI down with it |
 
 Implemented: `device/lib/ui` (`tg_ui.h`; a program opts in with `"use": ["ui"]`) and the
-settings app `core.settings` (More → tinkerglass, on the N3 tinkerglass in the main menu, the only entry tinkerglass adds there, or LEFT
+settings app `core.settings` (More → G3 Fusion, on the N3 tinkerglass in the main menu, the only entry tinkerglass adds there, or LEFT
 on the home screen: core.display's console key). It is a
 console with a rail of five categories: Home (status: cards, a row per mod that
 declares one, devices and viewers, recent errors; OK on a card or row flips the mod's switch or starts

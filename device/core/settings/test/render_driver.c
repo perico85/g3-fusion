@@ -6,7 +6,7 @@
 /* The console's loop one step per line, so a host test can change files between refreshes:
  * "poll" refreshes with the last CPU sample old enough for a share, "early" with one that is not, "down" is a key on the rail (and redraws, like main); each step renders. */
 int main(void) {
-    g_sources[0].label = "tinkerglass";
+    g_sources[0].label = "G3 Fusion";
     tgc_join(g_sources[0].path, sizeof g_sources[0].path, TG_PATH_LOG, TG_FILE_LOG);
     g_nsources = 1;
     tg_ui *ui = tg_ui_open_popup("settings");

@@ -14,7 +14,7 @@
  *   - Tab 4 5.8G Spec:   Reads real Analog FPV scan-results.txt bars + Raceband reference.
  *   - Tab 5 Media:       MicroSD DCIM DVR clip browser (DJI_*.MOV / *.MP4 sizes & dates).
  *   - Tab 6 System:      Live hardware meters (Battery, CPU/RF Temp, Fan, RAM, SD, Uptime)
- *                        plus Reload UI & Tinkerglass Console shortcuts.
+ *                        plus Reload UI & G3 Fusion Console shortcuts.
  *
  * Works with the goggles' 5-way joystick and RC Motion 3 pointer/wheel.
  * Press BACK or pick "Fly Digital" anytime to return immediately to DJI's flight screen.
@@ -489,7 +489,7 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
     }
 
     add_row((tg_ui_item){
-        .label = "Tinkerglass Console & All Settings",
+        .label = "G3 Fusion Console & All Settings",
         .detail = strf("Theme: %s · Sound: %s", CL_THEMES[pers->theme], CL_SOUNDS[pers->sound]),
         .kind = TG_ITEM_SUBMENU,
         .icon = TG_ICON_SETTINGS,
@@ -886,7 +886,7 @@ static void build_system_tab(const hw_t *hw) {
 
     add_row((tg_ui_item){ .label = "SYSTEM ACTIONS", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });
     add_row((tg_ui_item){
-        .label = "Open Tinkerglass Console",
+        .label = "Open G3 Fusion Console",
         .detail = "Full mod settings, live logs, reboot & power off",
         .kind = TG_ITEM_SUBMENU,
         .icon = TG_ICON_SETTINGS,

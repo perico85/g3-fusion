@@ -10,7 +10,7 @@ Console-style boot launcher and all-in-one FPV cockpit dashboard for **DJI Goggl
 
 ## Sections Included
 
-1. **Launch** — Quick console tiles for **Fly Digital (O4 / O3)**, **Analog FPV / Raven QuadFusion**, **PC Display (1080p OLED)**, **Screen Cast**, **ELRS Backpack (Boxer / Nomad)**, **Head Gestures**, **Wi-Fi Network**, and **Tinkerglass Settings** (auto-detected based on installed mods).
+1. **Launch** — Quick console tiles for **Fly Digital (O4 / O3)**, **Analog FPV / Raven QuadFusion**, **PC Display (1080p OLED)**, **Screen Cast**, **ELRS Backpack (Boxer / Nomad)**, **Head Gestures**, **Wi-Fi Network**, and **G3 Fusion Console** (auto-detected based on installed mods).
 2. **Personalize (Live on the Goggles)** — Change all **14 UI Themes** (the launcher re-skins live in real time!), **4 Widget Shapes**, **10 OLED Wallpapers**, **9 Sound Packs + 5 Boot Chimes + Volume**, **12 HD Betaflight/INAV OSD Fonts + Icons + Goggles Readout Font**, and **Head Gestures** directly from the goggles without touching a computer.
 3. **Lap Timer** — Interactive FPV stopwatch with split lap history, fastest lap badge, delta vs best, and session average.
 4. **Checklist** — Pre-flight FPV checklist combining automatic hardware checks (goggles battery ≥ 30 %, microSD free ≥ 2 GB) with 6 pilot checks.

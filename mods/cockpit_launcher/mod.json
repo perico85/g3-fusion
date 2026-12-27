@@ -19,7 +19,7 @@
     "draws a full-screen or overlay console dashboard using tg_ui and live-syncs with your active UI Theme",
     "reads and updates settings files under config/*.conf live from the goggles (themes, background, sounds, osd_fonts, head_gestures)",
     "reads goggles battery, CPU/RF temperature, fan speed, RAM, microSD DCIM recordings, and Analog FPV scan-results.txt",
-    "launches installed mods (Analog FPV, PC Display, Screen Cast, ELRS Backpack, Tinkerglass Console) via core.menu"
+    "launches installed mods (Analog FPV, PC Display, Screen Cast, ELRS Backpack, G3 Fusion Console) via core.menu"
   ],
   "build": {
     "preload": {

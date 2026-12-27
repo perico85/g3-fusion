@@ -677,7 +677,7 @@ version in `requires`.
 
 ## Home
 
-The tinkerglass console (core.settings) opens from More → tinkerglass (Goggles N3: tinkerglass in the main menu) or with the joystick pushed
+The tinkerglass console (core.settings) opens from More → G3 Fusion (Goggles N3: tinkerglass in the main menu) or with the joystick pushed
 left on the home screen (with nothing of DJI's open; core.display's `console_key` setting turns
 that off), on the category rail: Home on first use, the last category thereafter. Home shows status cards, rows from mods that declare `home`, devices
 and viewers when present, and recent errors. OK on a card or row does what the mod's page would: it
