@@ -3,12 +3,13 @@
   "sdk": "^1.6.0",
   "id": "background",
   "name": "Background",
-  "version": "4.6.2",
-  "summary": "A calm background for the home screen, drawn on the goggles, or your own picture.",
-  "description": "Choose the home screen background on the goggles (More → tinkerglass → Mods → Background): the tinkerglass mark on contour lines, Aurora, Stars or Contours, all dark and quiet behind the menus, shipped as pictures with the mod; your own picture (pick it in the app, it is converted to a 1920×1080 JPEG in the browser); or DJI's. The stock pictures stay untouched.",
+  "version": "4.7.0",
+  "summary": "10 dark OLED FPV wallpapers for the home screen, or upload your own picture.",
+  "description": "Choose the home screen background on the goggles (More → tinkerglass → Mods → Background): tinkerglass, Fusion, Cockpit, Carbon, Cyber, Crimson, Stealth, Aurora, Stars or Contours — all dark and OLED-friendly behind the menus, shipped as pictures with the mod; your own picture (pick it in the app, converted to a 1920×1080 JPEG in the browser); or DJI's. The stock pictures stay untouched.",
   "authors": [
     { "name": "grom-labs" },
-    { "name": "Zuim" }
+    { "name": "Zuim" },
+    { "name": "G3 Fusion" }
   ],
   "license": "AGPL-3.0-or-later",
   "platforms": { "zv902": "1.0.1600", "zv300": "1.0.900" },
@@ -38,6 +39,12 @@
       "default": "tinkerglass",
       "options": [
         "tinkerglass",
+        "Fusion",
+        "Cockpit",
+        "Carbon",
+        "Cyber",
+        "Crimson",
+        "Stealth",
         "Aurora",
         "Stars",
         "Contours",
