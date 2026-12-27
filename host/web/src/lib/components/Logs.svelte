@@ -36,7 +36,7 @@
   <div class="row">
     <select id="log-source" bind:value={source} aria-label="Log">
       <option value="tinkerglass">G3 Fusion log</option>
-      <option value="bridge">PC Display bridge</option>
+      <option value="bridge">Remote Display bridge</option>
       <option value="pc">this computer</option>
     </select>
     {#if source === "tinkerglass"}

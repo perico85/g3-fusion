@@ -443,8 +443,8 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
     }
     if (g_has.pcdisplay) {
         add_row((tg_ui_item){
-            .label = "PC Display & Phone Cinema",
-            .detail = "USB-C 1080p OLED monitor, Phone Cinema (BT audio) & head tracking",
+            .label = "Remote Display",
+            .detail = "Wireless Android Cast (:4175), Phone Cinema & USB-C monitor",
             .kind = TG_ITEM_SUBMENU,
             .icon = TG_ICON_DISPLAY,
         }, (row_meta){ ACT_LAUNCH_MOD, 0, "pcdisplay" });

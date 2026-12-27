@@ -13,6 +13,8 @@
   let { id, version, manifest: shown, snapshot, active = true, ondirty }: { id: string; version: string; manifest?: Manifest; snapshot: InstalledMods | null; active?: boolean; ondirty?: (dirty: boolean) => void } = $props();
 
   const installed = $derived(snapshot?.mods.find((item) => item.id === id));
+  const bundledVersion = $derived(app.bundle?.meta.mods.find((m) => m.manifest.id === id)?.manifest.version);
+  const hasUpdate = $derived(!!bundledVersion && !!version && bundledVersion !== version);
   // an incompatible mod offers no settings or panel: the manifest that would describe them is not this host's
   const incompatible = $derived(installed?.incompatible);
   const manifest = $derived(incompatible ? undefined : shown);
@@ -116,6 +118,9 @@
 <AvailableMod {id} manifest={shown} {version} {source} tag={installed?.release?.identity.tag}
   detailHref={resolve("/mod/installed/[id]", { id })}
   local={!!installed?.local}>
+  {#if hasUpdate}
+    <p class="small"><span class="pill accent">Update: v{version} → v{bundledVersion}</span></p>
+  {/if}
   {#if manifest?.links?.companions?.length}
     <p class="small">Works with: {#each manifest.links.companions as c, i (c.url)}{i ? ", " : ""}{#if safeModLink(c.url)}<a href={safeModLink(c.url) ?? undefined}>{c.label}</a>{:else}{c.label}{/if}{/each}</p>
   {/if}
@@ -124,7 +129,7 @@
 
   {#if incompatible}
     <p class="small" role="alert">
-      Built for another tinkerglass version ({incompatible.reason}). Install its current release with Add or remove
+      Built for another G3 Fusion version ({incompatible.reason}). Install its current release with Add or remove
       mods; the next install removes it otherwise.
     </p>
   {:else if !hasPanel && !loadingPanel}

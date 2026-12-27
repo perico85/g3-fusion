@@ -59,7 +59,7 @@ object G3Discovery {
                 return@withContext found.copy(
                     viaUsb = usbAttached,
                     wifiIp = localIp,
-                    diagnosticHint = "Wi-Fi vinculado ($localIp) · PC Display activo en :${found.streamPort}",
+                    diagnosticHint = "Wi-Fi vinculado ($localIp) · Remote Display activo en :${found.streamPort}",
                     pcDisplayMissing = false,
                 )
             }
@@ -75,7 +75,7 @@ object G3Discovery {
                         viaUsb = usbAttached,
                         reachable = true,
                         wifiIp = localIp,
-                        diagnosticHint = "Wi-Fi vinculado (${localIp ?: "OK"}) · PC Display activo en $host:$preferredPort",
+                        diagnosticHint = "Wi-Fi vinculado (${localIp ?: "OK"}) · Remote Display activo en $host:$preferredPort",
                         pcDisplayMissing = false,
                     )
                 }
@@ -101,22 +101,22 @@ object G3Discovery {
         val (label, hint, missingPcDisplay) = when {
             !wifi.connected -> Triple(
                 "Sin Wi-Fi conectado",
-                "Pulsa «Wi-Fi» y conéctate al hotspot «tinkerglass» de tus Goggles 3 (clave por defecto: tinkerglass).",
+                "Pulsa «Wi-Fi» y conéctate al hotspot «G3Fusion» de tus Goggles 3 (clave por defecto: g3fusion123).",
                 false,
             )
             localIp != null && localIp.startsWith("192.168.4.") -> Triple(
                 "Wi-Fi Goggles 3 conectado ($localIp)",
-                "¡Ya estás en el Wi-Fi de las gafas! Ahora abre «PC Display & Wireless Cast» en las Goggles 3 (en G3 Boot Launcher o More → G3 Fusion → Mods) y pulsa Buscar.",
+                "¡Ya estás en el Wi-Fi de las gafas! Ahora abre «Remote Display» en las Goggles 3 (en G3 Boot Launcher o More → G3 Fusion Settings → Mods) y pulsa Buscar.",
                 true,
             )
             localIp != null && localIp.startsWith("192.168.2.") -> Triple(
                 "Estás en el Wi-Fi original de DJI ($localIp)",
-                "Apaga el Wi-Fi oficial de DJI en las gafas y activa More → G3 Fusion → Mods → Network (red «tinkerglass» 5 GHz) + abre PC Display.",
+                "Apaga el Wi-Fi oficial de DJI en las gafas y activa More → G3 Fusion Settings → Mods → Network (red «G3Fusion» 5 GHz) + abre Remote Display.",
                 false,
             )
             else -> Triple(
                 "Wi-Fi activo (${localIp ?: "sin IP"})",
-                "No responde PC Display en esta red. Conéctate al hotspot «tinkerglass» de las Goggles 3 (o si las gafas están en tu router, escribe su IP en Conexión manual) y abre PC Display.",
+                "No responde Remote Display en esta red. Conéctate al hotspot «G3Fusion» de las Goggles 3 (o si las gafas están en tu router, escribe su IP en Conexión manual) y abre Remote Display.",
                 false,
             )
         }

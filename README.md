@@ -94,7 +94,7 @@ Verified on every CI run by [`mods/analog/test/fusion_bench_test.c`](mods/analog
 
 ## Complete Module-by-Module Guide (How Every Module Works)
 
-### 1. PC Display, Wireless Android Cast (`G3 Fusion Cast` APK) & Phone Cinema (`pcdisplay` v0.8.0)
+### 1. Remote Display — Wireless Android Cast (`G3 Fusion Cast` APK), Phone Cinema & PC Monitor (`pcdisplay` v0.8.1)
 Turns DJI Goggles 3 into a sharp 1080p OLED display using the goggles' hardware **VC8000D** H.264/HEVC decoder and zero-copy `VIDEO0` scan-out over **5 GHz Wi-Fi (`TCP :4175` + `UDP :4176` auto-discovery + `HTTP :4178` DVR/Telemetry companion)** or **USB-C**:
 - **Mode A — `G3 Fusion Cast` Android App (`com.g3fusion.pedritapps` · Wireless Miracast for YouTube / Browser + Bluetooth Earbuds!):**
   - Source code in [`android/g3-fusion-cast/`](android/g3-fusion-cast/) · Signed APK download on **[g3fusion.pedritapps.com/mods](https://g3fusion.pedritapps.com/mods/)** & GitHub Releases.

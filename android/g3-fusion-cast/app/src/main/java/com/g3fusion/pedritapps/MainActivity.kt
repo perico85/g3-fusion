@@ -3,8 +3,12 @@ package com.g3fusion.pedritapps
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -144,8 +148,24 @@ class MainActivity : ComponentActivity() {
                     onOpenWriteSettings = { PermissionHelper.openWriteSettings(this) },
                     onOpenWifi = { PermissionHelper.openWifiPanel(this) },
                     onOpenBluetooth = { PermissionHelper.openBluetoothSettings(this) },
+                    onSetLandscapeFullscreen = { enabled -> applyLandscapeFullscreen(enabled) },
                 )
             }
+        }
+    }
+
+    private fun applyLandscapeFullscreen(enabled: Boolean) {
+        requestedOrientation = if (enabled) {
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (enabled) {
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
         }
     }
 
@@ -191,6 +211,7 @@ private fun G3FusionCastRoot(
     onOpenWriteSettings: () -> Unit,
     onOpenWifi: () -> Unit,
     onOpenBluetooth: () -> Unit,
+    onSetLandscapeFullscreen: (Boolean) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
@@ -198,6 +219,7 @@ private fun G3FusionCastRoot(
 
     var showSplash by remember { mutableStateOf(true) }
     var selectedTab by remember { mutableIntStateOf(0) }
+    var fpvFullscreen by remember { mutableStateOf(false) }
     var device by remember { mutableStateOf(GogglesDevice(host = config.host, streamPort = config.port)) }
     var searching by remember { mutableStateOf(false) }
 
@@ -232,49 +254,53 @@ private fun G3FusionCastRoot(
         Scaffold(
             containerColor = G3Obsidian,
             topBar = {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = G3Obsidian,
-                        titleContentColor = G3Ink,
-                    ),
-                    title = {
-                        Column {
-                            Text("G3 Fusion Cast", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
-                            Text("DJI Goggles 3 · Miracast OLED & FPV", color = G3Muted, fontSize = 11.sp)
-                        }
-                    },
-                )
-            },
-            bottomBar = {
-                NavigationBar(containerColor = G3Surface) {
-                    NavigationBarItem(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        icon = { Icon(Icons.Rounded.Cast, contentDescription = "Emitir") },
-                        label = { Text("Emitir") },
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        icon = { Icon(Icons.Rounded.LiveTv, contentDescription = "FPV Campo") },
-                        label = { Text("FPV Campo") },
-                    )
-                    NavigationBarItem(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        icon = {
-                            Icon(
-                                Icons.Rounded.Security,
-                                contentDescription = "Permisos",
-                                tint = if (perms.allReady) G3Cyan else com.g3fusion.pedritapps.ui.theme.G3Amber,
-                            )
+                if (!fpvFullscreen) {
+                    TopAppBar(
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = G3Obsidian,
+                            titleContentColor = G3Ink,
+                        ),
+                        title = {
+                            Column {
+                                Text("G3 Fusion Cast", fontWeight = FontWeight.ExtraBold, fontSize = 19.sp)
+                                Text("DJI Goggles 3 · Remote Display & FPV", color = G3Muted, fontSize = 11.sp)
+                            }
                         },
-                        label = { Text("Permisos") },
                     )
                 }
             },
+            bottomBar = {
+                if (!fpvFullscreen) {
+                    NavigationBar(containerColor = G3Surface) {
+                        NavigationBarItem(
+                            selected = selectedTab == 0,
+                            onClick = { selectedTab = 0 },
+                            icon = { Icon(Icons.Rounded.Cast, contentDescription = "Emitir") },
+                            label = { Text("Emitir") },
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 1,
+                            onClick = { selectedTab = 1 },
+                            icon = { Icon(Icons.Rounded.LiveTv, contentDescription = "FPV Campo") },
+                            label = { Text("FPV Campo") },
+                        )
+                        NavigationBarItem(
+                            selected = selectedTab == 2,
+                            onClick = { selectedTab = 2 },
+                            icon = {
+                                Icon(
+                                    Icons.Rounded.Security,
+                                    contentDescription = "Permisos",
+                                    tint = if (perms.allReady) G3Cyan else com.g3fusion.pedritapps.ui.theme.G3Amber,
+                                )
+                            },
+                            label = { Text("Permisos") },
+                        )
+                    }
+                }
+            },
         ) { padding ->
-            Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+            Box(modifier = Modifier.fillMaxSize().padding(if (fpvFullscreen) androidx.compose.foundation.layout.PaddingValues() else padding)) {
                 when (selectedTab) {
                     0 -> CastScreen(
                         device = device,
@@ -293,7 +319,14 @@ private fun G3FusionCastRoot(
                         onOpenOverlayPerm = onOpenOverlay,
                         onOpenPermissionsTab = { selectedTab = 2 },
                     )
-                    1 -> FpvFieldScreen(device = device)
+                    1 -> FpvFieldScreen(
+                        device = device,
+                        isFullscreen = fpvFullscreen,
+                        onFullscreenChange = { next ->
+                            fpvFullscreen = next
+                            onSetLandscapeFullscreen(next)
+                        },
+                    )
                     else -> PermissionsGuideScreen(
                         perms = perms,
                         onRequestRuntimePerms = onRequestRuntimePerms,

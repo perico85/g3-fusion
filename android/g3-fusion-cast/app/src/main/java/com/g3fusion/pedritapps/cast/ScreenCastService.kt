@@ -599,7 +599,7 @@ class ScreenCastService : Service() {
     }
 
     private fun friendlyError(e: Exception, cfg: CastConfig): String =
-        "No se pudo conectar a ${cfg.host}:${cfg.port}. En tus Goggles 3 activa Network (Wi-Fi 5 GHz) y abre PC Display, y conecta el móvil a ese Wi-Fi. (${e.message ?: "timeout"})"
+        "No se pudo conectar a ${cfg.host}:${cfg.port}. En tus Goggles 3 activa Network (Wi-Fi 5 GHz) y abre Remote Display, y conecta el móvil a ese Wi-Fi. (${e.message ?: "timeout"})"
 
     private fun buildNotification(text: String): Notification {
         val openIntent = PendingIntent.getActivity(

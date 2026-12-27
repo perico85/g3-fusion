@@ -136,7 +136,7 @@ fun PermissionsGuideScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Guía rápida en 3 pasos", color = G3Cyan, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                GuideStep("1", "En tus DJI Goggles 3", "Abre More → G3 Fusion → Mods → activa Network (Wi-Fi 5 GHz) y abre PC Display & Wireless Cast.")
+                GuideStep("1", "En tus DJI Goggles 3", "Abre More → G3 Fusion Settings → Mods → activa Network (Wi-Fi 5 GHz, red G3Fusion) y abre Remote Display.")
                 GuideStep("2", "En tu móvil Android", "Conéctate al Wi-Fi de las gafas y empareja tus auriculares Bluetooth al móvil (las G3 no tienen Bluetooth de audio).")
                 GuideStep("3", "Pulsa Transmitir y abre YouTube", "Toca el botón azul «TRANSMITIR PANTALLA A GOGGLES 3», acepta la captura y abre YouTube, Chrome, VLC, Stremio o Plex.")
 

@@ -1,9 +1,13 @@
 package com.g3fusion.pedritapps.ui.screens
 
+import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,11 +21,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material.icons.rounded.LiveTv
 import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.Refresh
@@ -32,7 +39,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -61,6 +70,7 @@ import com.g3fusion.pedritapps.model.GogglesInfo
 import com.g3fusion.pedritapps.protocol.DvrCompanionClient
 import com.g3fusion.pedritapps.protocol.G3Discovery
 import com.g3fusion.pedritapps.protocol.ScreencastReceiver
+import com.g3fusion.pedritapps.protocol.ScreencastSource
 import com.g3fusion.pedritapps.ui.theme.G3Cyan
 import com.g3fusion.pedritapps.ui.theme.G3Danger
 import com.g3fusion.pedritapps.ui.theme.G3Emerald
@@ -69,30 +79,73 @@ import com.g3fusion.pedritapps.ui.theme.G3Muted
 import com.g3fusion.pedritapps.ui.theme.G3Outline
 import com.g3fusion.pedritapps.ui.theme.G3Surface
 import com.g3fusion.pedritapps.ui.theme.G3SurfaceHigh
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun FpvFieldScreen(device: GogglesDevice) {
+fun FpvFieldScreen(
+    device: GogglesDevice,
+    isFullscreen: Boolean,
+    onFullscreenChange: (Boolean) -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var watching by remember { mutableStateOf(false) }
+    var source by remember { mutableStateOf(ScreencastSource.LIVEVIEW_H264) }
     var castStatus by remember { mutableStateOf("Pulsa Conectar para ver el vuelo FPV de tus Goggles 3 en el móvil") }
     var castRes by remember { mutableStateOf("") }
     var castFps by remember { mutableIntStateOf(0) }
-    var surfaceRef by remember { mutableStateOf<android.view.Surface?>(null) }
+    var surfaceRef by remember { mutableStateOf<Surface?>(null) }
+    var showFullscreenHud by remember { mutableStateOf(true) }
 
     val receiver = remember {
         ScreencastReceiver { connected, msg, res, fps ->
             castStatus = msg
             castRes = res
             castFps = fps
-            if (!connected && watching) watching = false
+            if (!connected && watching && msg.startsWith("Sin señal")) {
+                watching = false
+            }
         }
     }
 
+    fun startStreamOn(surface: Surface, src: ScreencastSource) {
+        castStatus = "Buscando Screen Cast en Wi-Fi..."
+        scope.launch {
+            val target = G3Discovery.discoverScreencast(context, device.host)
+                ?: (device.host to G3Discovery.SCREENCAST_TCP_PORT)
+            receiver.start(context, target.first, target.second, surface, src)
+        }
+    }
+
+    // Automatically re-attach live stream when SurfaceView recreates during portrait <-> landscape rotation!
+    LaunchedEffect(watching, surfaceRef, source) {
+        val s = surfaceRef
+        if (watching && s != null && s.isValid) {
+            startStreamOn(s, source)
+        } else if (!watching) {
+            receiver.stop()
+        }
+    }
+
+    // Auto-hide fullscreen overlay controls after 2.6 s for 100 % clean edge-to-edge viewing
+    LaunchedEffect(isFullscreen, showFullscreenHud) {
+        if (isFullscreen && showFullscreenHud) {
+            delay(2600L)
+            showFullscreenHud = false
+        }
+    }
+
+    BackHandler(enabled = isFullscreen) {
+        onFullscreenChange(false)
+    }
+
     DisposableEffect(Unit) {
-        onDispose { receiver.stop() }
+        onDispose {
+            receiver.stop()
+            onFullscreenChange(false)
+        }
     }
 
     var gogglesInfo by remember { mutableStateOf<GogglesInfo?>(null) }
@@ -113,7 +166,7 @@ fun FpvFieldScreen(device: GogglesDevice) {
                     if (list.isEmpty()) dvrStatus = "No se encontraron vídeos en la microSD todavía."
                 }
                 .onFailure {
-                    dvrStatus = "Activa Network (5G) y PC Display en tus Goggles 3 para listar tus DVR."
+                    dvrStatus = "Activa Network (5G) y Remote Display en tus Goggles 3 para listar tus DVR."
                 }
             loadingDvr = false
         }
@@ -123,6 +176,99 @@ fun FpvFieldScreen(device: GogglesDevice) {
         if (device.reachable) refreshCompanion()
     }
 
+    // ---- FULLSCREEN HORIZONTAL MODE (YouTube-style edge-to-edge landscape!) ----
+    if (isFullscreen) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) { showFullscreenHud = !showFullscreenHud },
+        ) {
+            FpvSurfaceView(
+                modifier = Modifier.fillMaxSize(),
+                onSurfaceReady = { surfaceRef = it },
+                onSurfaceGone = {
+                    surfaceRef = null
+                    receiver.stop()
+                },
+            )
+
+            if (showFullscreenHud) {
+                // Top-left live status badge
+                if (castRes.isNotEmpty()) {
+                    Text(
+                        text = "$castRes · $castFps fps",
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .padding(16.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+
+                // Bottom bar with Source toggle + Disconnect + Exit Fullscreen
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = source == ScreencastSource.LIVEVIEW_H264,
+                            onClick = {
+                                source = ScreencastSource.LIVEVIEW_H264
+                                showFullscreenHud = true
+                            },
+                            label = { Text("Con OSD (60 fps)", fontSize = 12.sp) },
+                        )
+                        FilterChip(
+                            selected = source == ScreencastSource.CLEAN_DRONE_NV12,
+                            onClick = {
+                                source = ScreencastSource.CLEAN_DRONE_NV12
+                                showFullscreenHud = true
+                            },
+                            label = { Text("Cámara limpia (sin marcas)", fontSize = 12.sp) },
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (watching) {
+                            OutlinedButton(
+                                onClick = {
+                                    watching = false
+                                    receiver.stop()
+                                    onFullscreenChange(false)
+                                },
+                            ) {
+                                Text("Desconectar", color = Color(0xFFFCA5A5), fontSize = 12.sp)
+                            }
+                        }
+                        IconButton(
+                            onClick = { onFullscreenChange(false) },
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.16f)),
+                        ) {
+                            Icon(Icons.Rounded.FullscreenExit, contentDescription = "Salir de pantalla completa", tint = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    // ---- NORMAL PORTRAIT VIEW ----
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -152,6 +298,20 @@ fun FpvFieldScreen(device: GogglesDevice) {
                     }
                 }
 
+                // Source picker: Liveview (+OSD) vs Clean Drone Camera (no OSD / no DJI watermark)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = source == ScreencastSource.LIVEVIEW_H264,
+                        onClick = { source = ScreencastSource.LIVEVIEW_H264 },
+                        label = { Text("Liveview (+ OSD)", fontSize = 12.sp) },
+                    )
+                    FilterChip(
+                        selected = source == ScreencastSource.CLEAN_DRONE_NV12,
+                        onClick = { source = ScreencastSource.CLEAN_DRONE_NV12 },
+                        label = { Text("Cámara limpia (sin marcas)", fontSize = 12.sp) },
+                    )
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -160,26 +320,12 @@ fun FpvFieldScreen(device: GogglesDevice) {
                         .background(Color.Black),
                     contentAlignment = Alignment.Center,
                 ) {
-                    AndroidView(
+                    FpvSurfaceView(
                         modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            SurfaceView(ctx).apply {
-                                holder.addCallback(object : SurfaceHolder.Callback {
-                                    override fun surfaceCreated(holder: SurfaceHolder) {
-                                        surfaceRef = holder.surface
-                                    }
-
-                                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                                        surfaceRef = holder.surface
-                                    }
-
-                                    override fun surfaceDestroyed(holder: SurfaceHolder) {
-                                        surfaceRef = null
-                                        receiver.stop()
-                                        watching = false
-                                    }
-                                })
-                            }
+                        onSurfaceReady = { surfaceRef = it },
+                        onSurfaceGone = {
+                            surfaceRef = null
+                            if (!isFullscreen) receiver.stop()
                         },
                     )
                     if (!watching) {
@@ -190,41 +336,76 @@ fun FpvFieldScreen(device: GogglesDevice) {
                             modifier = Modifier.padding(16.dp),
                         )
                     }
+
+                    // YouTube-style Fullscreen Horizontal button in bottom-right corner!
+                    IconButton(
+                        onClick = {
+                            if (!watching && surfaceRef != null) watching = true
+                            showFullscreenHud = true
+                            onFullscreenChange(true)
+                        },
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .padding(8.dp)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(Color.Black.copy(alpha = 0.65f)),
+                    ) {
+                        Icon(
+                            Icons.Rounded.Fullscreen,
+                            contentDescription = "Pantalla completa horizontal",
+                            tint = Color.White,
+                        )
+                    }
                 }
 
-                Button(
-                    onClick = {
-                        if (watching) {
-                            receiver.stop()
-                            watching = false
-                            castStatus = "Visor desconectado"
-                        } else {
-                            val s = surfaceRef ?: return@Button
-                            watching = true
-                            castStatus = "Buscando Screen Cast en Wi-Fi..."
-                            scope.launch {
-                                val target = G3Discovery.discoverScreencast(context, device.host)
-                                    ?: (device.host to G3Discovery.SCREENCAST_TCP_PORT)
-                                receiver.start(context, target.first, target.second, s)
+                Text(
+                    "Nota: la etiqueta «LIVE / EN DIRECTO» del modo Liveview la inserta la propia DJI Goggles 3 en su vídeo con OSD. Si quieres imagen 100 % limpia sin marcas ni OSD (con dron enlazado), elige «Cámara limpia».",
+                    color = G3Muted,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
+                )
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            if (watching) {
+                                watching = false
+                                receiver.stop()
+                                castStatus = "Visor desconectado"
+                            } else {
+                                watching = true
                             }
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().height(48.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (watching) G3Danger else G3Emerald,
-                        contentColor = if (watching) Color.White else Color(0xFF031B12),
-                    ),
-                ) {
-                    Icon(
-                        if (watching) Icons.Rounded.Stop else Icons.Rounded.LiveTv,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        if (watching) "Desconectar visor" else "Ver vuelo en directo (Screen Cast)",
-                        fontWeight = FontWeight.Bold,
-                    )
+                        },
+                        modifier = Modifier.weight(1f).height(48.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (watching) G3Danger else G3Emerald,
+                            contentColor = if (watching) Color.White else Color(0xFF031B12),
+                        ),
+                    ) {
+                        Icon(
+                            if (watching) Icons.Rounded.Stop else Icons.Rounded.LiveTv,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (watching) "Desconectar" else "Ver vuelo FPV",
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            if (!watching) watching = true
+                            showFullscreenHud = true
+                            onFullscreenChange(true)
+                        },
+                        modifier = Modifier.height(48.dp),
+                    ) {
+                        Icon(Icons.Rounded.Fullscreen, contentDescription = null, modifier = Modifier.size(20.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Horizontal", fontSize = 12.sp)
+                    }
                 }
             }
         }
@@ -251,7 +432,7 @@ fun FpvFieldScreen(device: GogglesDevice) {
             }
         }
 
-        // 3. 1-Tap DVR Downloader to Android Gallery (WhatsApp / Instagram ready!)
+        // 3. 1-Tap DVR Downloader to Android Gallery
         Card(
             colors = CardDefaults.cardColors(containerColor = G3Surface),
             border = BorderStroke(1.dp, G3Outline),
@@ -343,6 +524,35 @@ fun FpvFieldScreen(device: GogglesDevice) {
 
         Spacer(Modifier.height(12.dp))
     }
+}
+
+@Composable
+private fun FpvSurfaceView(
+    modifier: Modifier,
+    onSurfaceReady: (Surface) -> Unit,
+    onSurfaceGone: () -> Unit,
+) {
+    AndroidView(
+        modifier = modifier,
+        factory = { ctx ->
+            SurfaceView(ctx).apply {
+                keepScreenOn = true
+                holder.addCallback(object : SurfaceHolder.Callback {
+                    override fun surfaceCreated(holder: SurfaceHolder) {
+                        onSurfaceReady(holder.surface)
+                    }
+
+                    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                        onSurfaceReady(holder.surface)
+                    }
+
+                    override fun surfaceDestroyed(holder: SurfaceHolder) {
+                        onSurfaceGone()
+                    }
+                })
+            }
+        },
+    )
 }
 
 @Composable

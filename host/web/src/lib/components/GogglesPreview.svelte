@@ -217,7 +217,7 @@
               <span>G3 Fusion</span>
             </div>
             <div class="rail-row">Analog FPV</div>
-            <div class="rail-row">PC Display</div>
+            <div class="rail-row">Remote Display</div>
             <div class="rail-row active">UI Themes</div>
             <div class="rail-row">OSD Fonts</div>
             <div class="rail-row">Sounds</div>

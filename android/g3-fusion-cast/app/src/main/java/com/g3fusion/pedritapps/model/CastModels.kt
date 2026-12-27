@@ -26,7 +26,7 @@ data class GogglesDevice(
     val viaUsb: Boolean = false,
     val reachable: Boolean = false,
     val wifiIp: String? = null,
-    val diagnosticHint: String = "En Goggles 3: activa Network (5G) y abre PC Display",
+    val diagnosticHint: String = "En Goggles 3: activa Network (5G) y abre Remote Display",
     val pcDisplayMissing: Boolean = false,
 )
 

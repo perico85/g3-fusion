@@ -106,12 +106,12 @@
           {/if}
         </div>
         <div class="cinema-box">
-          <h3>{i18n.lang === "es" ? "1. PC Display → Modo Cine desde tu móvil (CON auriculares Bluetooth)" : "1. PC Display → Phone Cinema Mode (WITH Bluetooth earbuds)"}</h3>
+          <h3>{i18n.lang === "es" ? "1. Remote Display → Modo Cine desde tu móvil (CON auriculares Bluetooth)" : "1. Remote Display → Phone Cinema Mode (WITH Bluetooth earbuds)"}</h3>
         <p class="small muted">
           {#if i18n.lang === "es"}
-            Conecta tu móvil Android a las gafas por USB-C, empareja tus auriculares Bluetooth a tu <b>móvil</b>, abre el panel web de <b>PC Display</b> → <i>Cinema · Local Video</i> y elige cualquier película (<code>.mp4/.mkv/.webm</code>). El móvil saca el audio estéreo por Bluetooth y envía vídeo 2D 1080p o 3D SBS (2560×720) por hardware WebCodecs + WebUSB a las gafas, con ajuste de sincronía Bluetooth (0–280 ms).
+            Conecta tu móvil Android a las gafas por USB-C, empareja tus auriculares Bluetooth a tu <b>móvil</b>, abre el panel web de <b>Remote Display</b> → <i>Cinema · Local Video</i> y elige cualquier película (<code>.mp4/.mkv/.webm</code>). El móvil saca el audio estéreo por Bluetooth y envía vídeo 2D 1080p o 3D SBS (2560×720) por hardware WebCodecs + WebUSB a las gafas, con ajuste de sincronía Bluetooth (0–280 ms).
           {:else}
-            Plug your Android phone into Goggles 3 via USB-C, pair Bluetooth earbuds to your <b>phone</b>, open <b>PC Display</b>'s Web Panel → <i>Cinema · Local Video</i> and pick any movie (<code>.mp4/.mkv/.webm</code>). Your phone outputs stereo audio to your earbuds while streaming 2D 1080p or hardware 3D SBS (2560×720) via WebCodecs + WebUSB with adjustable Bluetooth lip-sync (0–280 ms).
+            Plug your Android phone into Goggles 3 via USB-C, pair Bluetooth earbuds to your <b>phone</b>, open <b>Remote Display</b>'s Web Panel → <i>Cinema · Local Video</i> and pick any movie (<code>.mp4/.mkv/.webm</code>). Your phone outputs stereo audio to your earbuds while streaming 2D 1080p or hardware 3D SBS (2560×720) via WebCodecs + WebUSB with adjustable Bluetooth lip-sync (0–280 ms).
           {/if}
         </p>
       </div>
