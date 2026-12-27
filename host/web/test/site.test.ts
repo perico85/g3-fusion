@@ -99,6 +99,6 @@ test("built site: installable manifest with existing icons, linked from every pa
     assert.ok(["official", "preview", "dev"].includes(kind), `unknown site kind: ${kind}`);
     if (kind === "dev") assert.match(manifest.name, /development/);
     else if (kind === "preview") assert.match(manifest.name, /preview/);
-    else assert.equal(manifest.name, "tinkerglass");
+    else assert.equal(manifest.name, "G3 Fusion");
   }
 });

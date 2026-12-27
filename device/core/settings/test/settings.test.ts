@@ -103,7 +103,7 @@ test("schema lines come from mod.json config (strings too: read-only on the gogg
   assert.equal(settingsText(bundle(named)), "tinkerglass-settings\t1\nmod\tnamed\tNamed\nstring\tnamed\tname\tgoggles\tYour name\n");
   assert.equal(settingsText([{ manifest: realBackground, files: [] } as BundleMod]),
     "tinkerglass-settings\t1\nmod\tbackground\tBackground\n" +
-    "enum\tbackground\tpicture\ttinkerglass\tBackground\ttinkerglass|Aurora|Stars|Contours|My picture|DJI picture\n" +
+    "enum\tbackground\tpicture\ttinkerglass\tBackground\ttinkerglass|Fusion|Cockpit|Carbon|Cyber|Crimson|Stealth|Aurora|Stars|Contours|My picture|DJI picture\n" +
     "live\tbackground\tpicture\n");
   assert.equal(settingsText([{ manifest: background, files: [] } as BundleMod]),
     "tinkerglass-settings\t1\nmod\tbackground\tBackground\n" +
