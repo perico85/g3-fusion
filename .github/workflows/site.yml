@@ -6,7 +6,9 @@ name: Site
 run-name: Site · deploy from ${{ github.ref_name }}
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*"
+      - "!v*-cast"
   workflow_dispatch:
 permissions:
   contents: read

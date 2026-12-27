@@ -6,7 +6,9 @@ name: Release
 run-name: Release · ${{ github.ref_name }}
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*"
+      - "!v*-cast"
 permissions:
   contents: write
   id-token: write       # build provenance (below)
@@ -68,6 +70,7 @@ jobs:
           generate_release_notes: true
       # trusted publishing needs npm 11.5.1 or newer; a prerelease version needs a tag other than latest
       - name: Publish to npm
+        if: github.repository == 'tinkerglass-org/tinkerglass'
         run: |
           npm install --global npm@^11.5.1
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then tag=next; else tag=latest; fi
