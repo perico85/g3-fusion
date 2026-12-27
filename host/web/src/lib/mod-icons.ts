@@ -2,6 +2,7 @@ import type { IconName } from "#web/components/Icon.svelte";
 
 const MOD_ICONS = new Map<string, IconName>([
   ["pcdisplay", "monitor"],
+  ["cinema_player", "play"],
   ["cockpit_launcher", "play"],
   ["head_gestures", "goggles"],
   ["background", "image"],

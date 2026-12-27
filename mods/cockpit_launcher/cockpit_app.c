@@ -123,7 +123,7 @@ static char g_analog_scan[256];
 static char g_analog_conf[256];
 
 static struct {
-    int analog, raven, pcdisplay, screencast, backpack, head_gestures, network;
+    int analog, raven, pcdisplay, cinema, screencast, backpack, head_gestures, network;
     int themes, background, sounds, osd_fonts;
 } g_has;
 
@@ -151,6 +151,7 @@ static void init_env(void) {
     g_has.analog        = mod_installed("analog");
     g_has.raven         = mod_installed("twotoz_analog");
     g_has.pcdisplay     = mod_installed("pcdisplay");
+    g_has.cinema        = mod_installed("cinema_player");
     g_has.screencast    = mod_installed("screencast");
     g_has.backpack      = mod_installed("backpack");
     g_has.head_gestures = mod_installed("head_gestures");
@@ -410,7 +411,7 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
     if (g_has.analog || g_has.raven) {
         const char *ch_txt = hw->analog_mhz ? strf("%s · %d MHz", hw->analog_ch, hw->analog_mhz) : "5.8 GHz 4-Ant";
         add_row((tg_ui_item){
-            .label = g_has.analog ? "Analog FPV · Fusion Pro" : "Raven QuadFusion",
+            .label = g_has.analog ? "Analog FPV · G3 Fusion" : "Raven QuadFusion",
             .value = ch_txt,
             .detail = "Open 5.8 GHz channel tuner & band scanner",
             .kind = TG_ITEM_HERO,
@@ -433,11 +434,19 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
     }
     if (g_has.pcdisplay) {
         add_row((tg_ui_item){
-            .label = "PC Display (1080p OLED)",
-            .detail = "USB-C desktop monitor & 100 Hz head tracking",
+            .label = "PC Display & Phone Cinema",
+            .detail = "USB-C 1080p OLED monitor, Phone Cinema (BT audio) & head tracking",
             .kind = TG_ITEM_SUBMENU,
             .icon = TG_ICON_DISPLAY,
         }, (row_meta){ ACT_LAUNCH_MOD, 0, "pcdisplay" });
+    }
+    if (g_has.cinema) {
+        add_row((tg_ui_item){
+            .label = "Cinema Player (microSD)",
+            .detail = "Play H.264/HEVC movies off microSD (2D & hardware 3D SBS)",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_DISPLAY,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "cinema_player" });
     }
     if (g_has.screencast) {
         char sv[48] = "Ready";

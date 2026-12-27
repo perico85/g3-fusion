@@ -5,9 +5,12 @@
   import { isAlpha, isCore, modMaturity } from "#core/mod/manifest.ts";
   import Icon from "#web/components/Icon.svelte";
   import ModCatalog from "#web/components/ModCatalog.svelte";
-  import { t } from "#web/i18n.svelte.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
   import { modIcon } from "#web/mod-icons.ts";
+  import { getModuleGuide } from "#web/module-guides.ts";
   import { BUNDLES, HAS_RAVEN_ZIP } from "#web/site.ts";
+
+  const FEATURED_OPEN = new Set(["pcdisplay", "analog", "cinema_player", "cockpit_launcher"]);
 
   let loading = $state(true);
   let loadError = $state("");
@@ -58,6 +61,41 @@
     <a class="btn primary big" href={resolve("/app")}><Icon name="plug" /> {t("mods_open_installer")}</a>
   </div>
 
+  <div class="card cinema-banner">
+    <div class="stack tight">
+      <h2>{i18n.lang === "es" ? "Cómo ver películas en DJI Goggles 3 (Móvil + Bluetooth vs microSD)" : "Watching Movies on DJI Goggles 3 (Phone + Bluetooth vs microSD)"}</h2>
+      <p class="small muted">
+        {#if i18n.lang === "es"}
+          Las DJI Goggles 3 <b>no tienen altavoz ni admiten auriculares Bluetooth</b> (su chip Bluetooth 5.0 es solo para DJI Fly/mandos). Por eso G3 Fusion incluye dos soluciones complementarias:
+        {:else}
+          DJI Goggles 3 have <b>no speaker and no Bluetooth headphone audio</b> (their Bluetooth 5.0 chip is only for DJI Fly/controllers). G3 Fusion therefore provides two complementary cinema paths:
+        {/if}
+      </p>
+    </div>
+    <div class="cinema-cols">
+      <div class="cinema-box">
+        <h3>{i18n.lang === "es" ? "1. PC Display → Modo Cine desde tu móvil (CON auriculares Bluetooth)" : "1. PC Display → Phone Cinema Mode (WITH Bluetooth earbuds)"}</h3>
+        <p class="small muted">
+          {#if i18n.lang === "es"}
+            Conecta tu móvil Android a las gafas por USB-C, empareja tus auriculares Bluetooth a tu <b>móvil</b>, abre el panel web de <b>PC Display</b> → <i>Cinema · Local Video</i> y elige cualquier película (<code>.mp4/.mkv/.webm</code>). El móvil saca el audio estéreo por Bluetooth y envía vídeo 2D 1080p o 3D SBS (2560×720) por hardware WebCodecs + WebUSB a las gafas, con ajuste de sincronía Bluetooth (0–280 ms).
+          {:else}
+            Plug your Android phone into Goggles 3 via USB-C, pair Bluetooth earbuds to your <b>phone</b>, open <b>PC Display</b>'s Web Panel → <i>Cinema · Local Video</i> and pick any movie (<code>.mp4/.mkv/.webm</code>). Your phone outputs stereo audio to your earbuds while streaming 2D 1080p or hardware 3D SBS (2560×720) via WebCodecs + WebUSB with adjustable Bluetooth lip-sync (0–280 ms).
+          {/if}
+        </p>
+      </div>
+      <div class="cinema-box">
+        <h3>{i18n.lang === "es" ? "2. Cinema Player (microSD · sin móvil ni PC)" : "2. Cinema Player (microSD · standalone)"}</h3>
+        <p class="small muted">
+          {#if i18n.lang === "es"}
+            Copia películas H.264/HEVC en <code>/Movies</code> o <code>/Cinema</code> de tu tarjeta microSD y reprodúcelas directamente en el decodificador hardware VC8000D de las gafas en 2D o 3D SBS con control por joystick (OK pausa, Izq/Der salta ±10/30 s). Solo vídeo (sin audio Bluetooth en las gafas).
+          {:else}
+            Copy H.264/HEVC movies to <code>/Movies</code> or <code>/Cinema</code> on your microSD card and play them natively on the goggles' VC8000D hardware decoder in 2D or hardware 3D SBS using the 5D joystick (OK pause, Left/Right ±10/30 s IDR seek). Video-only on G3 hardware.
+          {/if}
+        </p>
+      </div>
+    </div>
+  </div>
+
   {#if loadError}
     <div class="note bad" role="alert">
       <Icon name="alert" />
@@ -69,6 +107,7 @@
   {:else if bundledMods.length}
     <div class="mod-grid">
       {#each bundledMods as m (m.id)}
+        {@const guide = getModuleGuide(m.id, i18n.lang)}
         <article class="card mod-card">
           <div class="mod-top">
             <span class="ico"><Icon name={modIcon(m.id)} size={22} /></span>
@@ -89,7 +128,25 @@
             </div>
           </div>
           <p class="small">{m.summary}</p>
-          {#if m.description}
+          {#if guide}
+            <details class="guide" open={FEATURED_OPEN.has(m.id)}>
+              <summary>{i18n.lang === "es" ? "Cómo funciona y guía paso a paso" : "How it works & step-by-step guide"}</summary>
+              <div class="guide-body">
+                <p class="small muted">{guide.how}</p>
+                <ol class="guide-steps">
+                  {#each guide.steps as s}
+                    <li class="small">{s}</li>
+                  {/each}
+                </ol>
+                {#if guide.controls}
+                  <p class="small guide-ctl"><strong>{i18n.lang === "es" ? "Controles / Rendimiento:" : "Controls / Performance:"}</strong> {guide.controls}</p>
+                {/if}
+                {#if guide.note}
+                  <p class="small muted guide-note">{guide.note}</p>
+                {/if}
+              </div>
+            </details>
+          {:else if m.description}
             <p class="small muted desc">{m.description}</p>
           {/if}
         </article>
@@ -137,6 +194,19 @@
   .ver { font-size: 13px; font-weight: 600; }
   .badges { gap: 6px; }
   .desc { line-height: 1.5; }
+  .cinema-banner { gap: 14px; border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .cinema-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 12px; }
+  .cinema-box { padding: 12px 14px; border-radius: 10px; background: var(--surface-2, rgba(255,255,255,0.03)); border: 1px solid var(--line); display: grid; gap: 6px; }
+  .cinema-box h3 { font-size: 14px; margin: 0; }
+  .guide { border-top: 1px solid var(--line); padding-top: 10px; }
+  .guide summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--accent); list-style: none; }
+  .guide summary::-webkit-details-marker { display: none; }
+  .guide summary::before { content: "▸ "; }
+  .guide[open] summary::before { content: "▾ "; }
+  .guide-body { display: grid; gap: 8px; margin-top: 8px; }
+  .guide-steps { margin: 0; padding-left: 18px; display: grid; gap: 5px; line-height: 1.45; }
+  .guide-ctl { margin: 0; padding: 6px 8px; border-radius: 6px; background: var(--accent-soft); }
+  .guide-note { margin: 0; font-style: italic; }
   .downloads { gap: 14px; }
   .dl-links { gap: 10px; }
   .community-wrap { border: 1px solid var(--line); border-radius: var(--r); padding: 16px 20px; background: var(--surface); }

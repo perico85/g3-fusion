@@ -1,0 +1,228 @@
+// Detailed localized module guides shown on /mods for every bundled G3 Fusion module.
+import type { Lang } from "./i18n.svelte.ts";
+
+export interface ModuleGuide {
+  how: string;
+  steps: string[];
+  controls?: string;
+  note?: string;
+}
+
+const ES: Record<string, ModuleGuide> = {
+  cockpit_launcher: {
+    how: "Lanzador tipo consola que se abre automáticamente al encender las Goggles 3 sobre la interfaz de DJI (nunca si hay un dron O4 armado). Permite personalizar toda la gafa sin PC y acceder a herramientas FPV integradas.",
+    steps: [
+      "Enciende las gafas: se abre el dashboard en 7 pestañas (Launch, Personalize, Timer, Checks, 5.8G Spectrum, Media, System).",
+      "En Personalize cambia en vivo los 14 temas OLED, formas de widgets, 10 fondos oscuros, 9 packs de sonido, 5 melodías de arranque, 12 fuentes OSD HD y Gestos de Cabeza.",
+      "Pulsa Fly Digital (O4 / O3) o el botón BACK en cualquier momento para volver al instante a la vista normal de vuelo DJI.",
+    ],
+    controls: "Joystick ARRIBA/ABAJO navega · IZQUIERDA/DERECHA cambia valor · OK lanza/edita · BACK vuelve al rail o sale a DJI.",
+  },
+  analog: {
+    how: "Receptor analógico 5.8 GHz unificado que fusiona en un solo módulo lo mejor de Tinkerglass y Raven: hooks Sparrow2 abiertos, combinador de 4 antenas M2M4 + covarianza 4×4 (en CP y ARM64), declicker híbrido en 2 etapas (+15.38 dB en clics+impulsos), SmartColor + burst flywheel (0 % líneas grises), PQ adaptativo por SNR, Auto NTSC 0/7.5 IRE y reloj fraccional media0_pll sin parpadeos.",
+    steps: [
+      "En las gafas ve a Estado → Cambiar aeronave → elige ANALOG (la primera vez escanea la banda ~13 s y ordena canales por señal).",
+      "Empuja el joystick hacia ARRIBA sobre el vídeo analógico para abrir la barra rápida (banda, canal, frecuencia, señal y nuevo escaneo).",
+      "Ajusta en vivo Click filter (Hybrid Fusion por defecto), SmartColor, Filtro adaptativo PQ, Setup NTSC (Auto) y HUD desde More → G3 Fusion → Mods → Analog FPV.",
+    ],
+    controls: "Latencia total medida cámara → ojo ~27 ms (sobrecarga algorítmica del DSP fusionado: +0.065 µs = prácticamente cero). Prueba primero con 'Just try it (RAM)'.",
+    note: "No compatible mientras haya un dron O4 armado. Al volver a O4, la radio reinicia con firmware 100 % stock de DJI.",
+  },
+  pcdisplay: {
+    how: "Usa el decodificador hardware VC8000D de las Goggles 3 para mostrar vídeo H.264/HEVC 1080p OLED con dos modos: Cine desde tu móvil Android (CON auriculares Bluetooth) y Monitor de PC con Head Tracking IMU a 100 Hz.",
+    steps: [
+      "MODO CINE DESDE MÓVIL ANDROID (con audio Bluetooth): 1) Empareja tus auriculares Bluetooth a tu MÓVIL (las Goggles 3 no tienen Bluetooth de audio). 2) Conecta el móvil a las gafas por cable USB-C de datos. 3) Abre g3fusion.pedritapps.com en Chrome del móvil → Instalar / Conectar → PC Display → Abrir Panel → pestaña 'Cinema · Local Video'. 4) Elige cualquier .mp4/.mkv/.webm de tu móvil, selecciona 2D 1080p o 3D SBS (2560×720), ajusta el tamaño de pantalla (90 % cómodo) y el retardo Bluetooth (120–160 ms si el sonido va detrás) y pulsa 'Play on Goggles 3'.",
+      "MODO MONITOR PC (simulador / escritorio): conecta el PC por USB-C, abre la pestaña 'Desktop Screen Share (PC)' (o usa eyepiece-pc en http://127.0.0.1:4174/ para juegos y opentrack), elige 60 o 100 fps y activa 'head tracking' si quieres seguimiento IMU 100 Hz.",
+    ],
+    controls: "En Modo Cine controlas Play/Pausa, barra de avance, ±10 s, volumen, zoom de cine y sincronía Bluetooth desde el móvil; el sonido sale limpio por tus cascos Bluetooth del móvil.",
+    note: "Chrome en Android no permite compartir toda la pantalla (YouTube/apps) desde una web; por eso el Modo Cine web reproduce archivos locales. Para YouTube/mirroring completo desde Android hace falta una app nativa Android con MediaProjection.",
+  },
+  cinema_player: {
+    how: "Reproductor nativo independiente de películas desde tarjeta microSD en las Goggles 3. Demuxea .mp4/.mov/.m4v (H.264 y HEVC) y los decodifica por hardware en el VC8000D directo al plano VIDEO0 en 2D o 3D SBS real.",
+    steps: [
+      "Copia tus películas H.264 o HEVC (.mp4 / .mov) en las carpetas /Movies, /Cinema o /DCIM/100MEDIA de la tarjeta microSD.",
+      "En las gafas abre More → G3 Fusion → Mods → Cinema Player (o desde G3 Boot Launcher).",
+      "En Settings elige '2D Cinema' (1920×1080) o '3D SBS (Hardware)' (2560×720 doble panel) y pulsa OK sobre la película.",
+    ],
+    controls: "Durante la película: OK = Pausa/Reanudar · IZQUIERDA/DERECHA = Saltar ±10 s / ±30 s (al keyframe IDR más cercano) · ARRIBA = Reiniciar · BACK = Salir y restaurar la UI de DJI.",
+    note: "Aviso de hardware Goggles 3: las gafas no tienen altavoz ni audio por Bluetooth, así que este reproductor es solo vídeo. Para películas con auriculares Bluetooth usa PC Display → Modo Cine desde tu móvil.",
+  },
+  head_gestures: {
+    how: "Control manos libres por gestos de cabeza leyendo la IMU de las gafas a 100 Hz (core.hub), diseñado para no soltar los sticks mientras vuelas.",
+    steps: [
+      "Por defecto usa el modo seguro 'Double gesture' (doble giro rápido) para evitar disparos accidentales al mover la cabeza.",
+      "Doble giro a la IZQUIERDA: muestra/oculta el HUD translúcido de telemetría (batería gafas, temp. CPU/RF, ventilador, microSD libre, estado armado y temporizador de vuelo).",
+      "Doble giro a la DERECHA: inicia o detiene la grabación DVR 1080p nativa.",
+    ],
+    controls: "Configura en vivo modo de disparo (Double / Hold 0.6s / Single), ángulo (25°–50°) y acciones (HUD, DVR, Quick Mute, Real View solo desarmado, Consola solo desarmado).",
+    note: "Desactívalo en el menú antes de usar el Head Tracking nativo del DJI Avata 2.",
+  },
+  themes: {
+    how: "Motor de paletas y estilos de widgets en tiempo real (TG_PALETTE_VERSION_STYLED) para la consola de G3 Fusion, Boot Launcher, registros y selectores en Goggles 3 y N3.",
+    steps: [
+      "Elige entre 14 interfaces: Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (paneles 3D biselados) y Tinkerglass.",
+      "Cambialo al instante desde el panel web en el navegador o directamente en las gafas (Boot Launcher → Personalize o More → G3 Fusion → Mods → UI Themes).",
+    ],
+    controls: "Sin reiniciar las gafas: los colores, radios de esquina y biseles Retro 95 se aplican en vivo.",
+  },
+  background: {
+    how: "Personaliza el fondo de pantalla en reposo (home) de las Goggles 3 y N3 con 10 fondos oscuros calibrados para OLED o cualquier foto tuya.",
+    steps: [
+      "Incluye 10 presets oscuros 1920×1080 pensados para mantener alto contraste detrás de los menús DJI (Fusion, Cockpit, Carbon, Cyber, Crimson, Stealth, Aurora, Stars, Contours, tinkerglass).",
+      "Desde el panel web en tu móvil o PC puedes subir cualquier foto propia: el navegador la convierte automáticamente a JPEG hardware 4:4:4 compatible con DJI.",
+    ],
+    controls: "Se cambia en vivo desde el panel web o desde las gafas (Personalize → Wallpaper). Nunca modifica los fondos originales de DJI.",
+  },
+  sounds: {
+    how: "Sustituye los pitidos del zumbador piezoeléctrico de las Goggles 3 con 9 packs de botones, 5 melodías de arranque y control de volumen en vivo.",
+    steps: [
+      "Elige tu pack de botones (Soft click, Chime, Bubble, Wood, Tick, Fusion, Cyber, Retro, Tactical) con previsualización sonora inmediata.",
+      "Activa una de las 5 melodías de inicio (Fusion rise, Raven pulse, Retro power-up, Cockpit ready, Soft chime) y ajusta el volumen entre 10 % y 200 %.",
+    ],
+    controls: "Cambios en vivo desde G3 Boot Launcher → Personalize o More → G3 Fusion → Mods → Sounds.",
+  },
+  screencast: {
+    how: "Retransmite en directo lo que ves en tus Goggles 3 (vídeo del dron + OSD o cámara limpia) por USB-C o por Wi-Fi a tu ordenador o navegador.",
+    steps: [
+      "Activa Screen Cast en More → G3 Fusion → Mods → Screen Cast o desde el panel web.",
+      "Para espectadores inalámbricos en el campo, activa primero el hotspot 5 GHz en el módulo Network.",
+    ],
+    controls: "Ideal para que amigos vean tu vuelo en directo en un portátil o móvil sin cables.",
+  },
+  osd_fonts: {
+    how: "Packs de fuentes HD MSP DisplayPort para Betaflight, INAV, ArduPilot y Kiss, además de tipografía de lectura de las gafas.",
+    steps: [
+      "Selecciona entre 12 fuentes OSD HD (Clarity, Walksnail, Vision, Sneaky, Bold, Retro, etc.) e iconos Betaflight/INAV.",
+      "También puedes subir tu propio pack de fuentes .bin/.png desde el panel web.",
+    ],
+    controls: "Seleccionable desde G3 Boot Launcher → Personalize o desde el panel web.",
+  },
+  aircraft_list: {
+    how: "Oculta de la lista 'Seleccionar aeronave' de DJI los drones que no vuelas para dejar un menú limpio y rápido.",
+    steps: [
+      "Abre More → G3 Fusion → Mods → Aircraft List y desactiva los modelos que no tengas.",
+      "Deja visibles solo tus Air Units (O4, O3, Avata 2) y ANALOG.",
+    ],
+    controls: "Cambios en vivo, 100 % reversibles.",
+  },
+  network: {
+    how: "Activa un punto de acceso Wi-Fi (2.4 o 5 GHz) en las propias gafas o las conecta a tu red Wi-Fi doméstica.",
+    steps: [
+      "Abre More → G3 Fusion → Mods → Network y elige modo Hotspot (crea una red Wi-Fi directa desde las gafas) o modo Cliente.",
+      "Úsalo junto con Screen Cast inalámbrico o para herramientas de red y futuro casting Wi-Fi.",
+    ],
+    controls: "Muestra la IP activa y el estado del enlace directamente en la pantalla de Inicio de la consola.",
+  },
+};
+
+const EN: Record<string, ModuleGuide> = {
+  cockpit_launcher: {
+    how: "Console-style dashboard that opens automatically once at boot over DJI's UI (never while an O4 aircraft is armed), giving you on-goggle personalization and FPV tools with no PC needed.",
+    steps: [
+      "Power on your Goggles 3 to land on 7 cockpit tabs: Launch, Personalize, Timer, Checks, 5.8G Spectrum, Media, and System.",
+      "Use Personalize to switch all 14 OLED UI themes, widget shapes, 10 dark wallpapers, 9 sound packs, 5 boot chimes, 12 HD OSD fonts, and Head Gestures live.",
+      "Select Fly Digital (O4 / O3) or press BACK anytime to jump straight back to DJI's stock flight view.",
+    ],
+    controls: "Joystick UP/DOWN navigates · LEFT/RIGHT changes values · OK launches/toggles · BACK returns to rail or exits to DJI.",
+  },
+  analog: {
+    how: "Unified 5.8 GHz 4-antenna analog receiver merging the strongest open-source DSP stages of Tinkerglass and Raven: open Sparrow2 C hooks, M2M4 + 4×4 covariance combiner (both CP and ARM64), Dual-Stage Hybrid declicker (+15.38 dB on mixed clicks+impulses), SmartColor + 2nd-order burst flywheel (0% grey flicker), SNR-adaptive Gaussian PQ, Auto 0/7.5 IRE NTSC setup, and continuous media0_pll panel lock.",
+    steps: [
+      "On the goggles go to Status → Switch Aircraft → select ANALOG (first launch scans the band in ~13 s and lists active channels strongest first).",
+      "Push joystick UP over live analog video to open the Quick Bar (band, channel, frequency, signal bars, and band scan).",
+      "Tune live settings (Click filter Hybrid default, SmartColor, Adaptive PQ, Auto NTSC setup, HUD) in More → G3 Fusion → Mods → Analog FPV.",
+    ],
+    controls: "Total camera-to-eye latency ~27 ms (added DSP algorithmic overhead: +0.065 µs — essentially zero). Test with 'Just try it (RAM)' first.",
+    note: "Refused while an O4 aircraft is armed. Switching back to O4 restarts the radio with 100% stock DJI firmware.",
+  },
+  pcdisplay: {
+    how: "Hardware-decoded VC8000D 1080p OLED display over USB-C with two built-in modes: Phone Cinema Mode (play movies from your Android phone WITH Bluetooth earbuds!) and Desktop PC Monitor with 100 Hz IMU head tracking.",
+    steps: [
+      "PHONE CINEMA MODE (with Bluetooth earbuds): 1) Pair your Bluetooth earbuds to your PHONE (Goggles 3 do not support BT audio). 2) Plug your phone into Goggles 3 with a USB-C data cable. 3) Open g3fusion.pedritapps.com in Android Chrome → Connect → PC Display → Open Panel → 'Cinema · Local Video' tab. 4) Pick any .mp4/.mkv/.webm file, choose 2D 1080p or hardware 3D SBS (2560×720), pick screen zoom (90% comfortable) & Bluetooth lip-sync delay (try 120–160 ms), and tap 'Play on Goggles 3'.",
+      "DESKTOP PC MONITOR (sims / desktop): plug your PC over USB-C, open 'Desktop Screen Share (PC)' (or use eyepiece-pc at http://127.0.0.1:4174/ for games & opentrack), pick 60/100 fps and optionally toggle 100 Hz head tracking.",
+    ],
+    controls: "Phone Cinema gives Play/Pause, seek bar, ±10 s, volume, theater zoom, and Bluetooth lip-sync right on your phone while stereo audio plays to your phone's Bluetooth earbuds.",
+    note: "Mobile Chrome cannot screen-share other apps (like YouTube) via web APIs, so Web Cinema plays local files. Full phone screen mirroring (YouTube/Netflix) requires a native Android MediaProjection companion app.",
+  },
+  cinema_player: {
+    how: "Standalone microSD movie player for Goggles 3. Demuxes .mp4/.mov/.m4v (H.264 & HEVC) natively and feeds the VC8000D hardware decoder straight to VIDEO0 in 2D Cinema or hardware 3D SBS.",
+    steps: [
+      "Copy H.264 or HEVC movies (.mp4 / .mov) to /Movies, /Cinema, or /DCIM/100MEDIA on your microSD card.",
+      "Open More → G3 Fusion → Mods → Cinema Player (or launch from G3 Boot Launcher).",
+      "Choose '2D Cinema' (1920×1080) or '3D SBS (Hardware)' (2560×720 dual-VOP) in Settings, then press OK on a movie.",
+    ],
+    controls: "In-movie controls: OK = Pause/Play · LEFT/RIGHT = Seek ±10 s / ±30 s (nearest IDR keyframe) · UP = Restart · BACK = Exit & restore DJI UI.",
+    note: "Goggles 3 hardware note: no speaker or Bluetooth audio output exists on G3, so microSD playback is video-only. For Bluetooth earbud audio, use PC Display → Phone Cinema Mode from your phone.",
+  },
+  head_gestures: {
+    how: "Hands-free cockpit controls driven by the goggles' 100 Hz IMU (core.hub) so you never have to take your thumbs off the sticks.",
+    steps: [
+      "Defaults to safe 'Double gesture' mode to prevent false triggers during normal flying.",
+      "Double turn LEFT: toggles a translucent theme-aware Telemetry HUD (goggles battery, CPU/RF thermals, fan RPM, microSD free space, armed state & flight timer).",
+      "Double turn RIGHT: starts/stops native 1080p DVR recording.",
+    ],
+    controls: "Live settings for trigger mode (Double / Hold 0.6s / Single), threshold angle (25°–50°), Quick Mute, Real View (disarmed only), and Open Console (disarmed only).",
+    note: "Toggle off before using DJI Avata 2 native Head Tracking.",
+  },
+  themes: {
+    how: "Live OLED UI color palette & widget shape engine (TG_PALETTE_VERSION_STYLED) for G3 Fusion Console, Boot Launcher, Logs, and menus on Goggles 3 & N3.",
+    steps: [
+      "Pick from 14 interfaces: Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (3D bevels), and stock Tinkerglass.",
+      "Switch live from the browser Web Panel or directly on the goggles (Boot Launcher → Personalize).",
+    ],
+    controls: "Applies immediately with zero restart.",
+  },
+  background: {
+    how: "Customize the idle home wallpaper on Goggles 3 & N3 with 10 OLED-calibrated dark presets or any photo uploaded from your phone/PC.",
+    steps: [
+      "Ships 10 dark 1920×1080 wallpapers tuned for high menu readability (Fusion, Cockpit, Carbon, Cyber, Crimson, Stealth, Aurora, Stars, Contours, tinkerglass).",
+      "Upload any custom photo from the Web Panel — converted in-browser to strict DJI hardware-JPEG 4:4:4 format.",
+    ],
+    controls: "Live switching from Web Panel or on-goggle Personalize tab. Stock DJI wallpapers remain untouched.",
+  },
+  sounds: {
+    how: "Customizes the Goggles 3 piezo buzzer with 9 button sound packs, 5 async startup melodies, and live 10–200% volume scaling.",
+    steps: [
+      "Pick any button sound pack (Soft click, Chime, Bubble, Wood, Tick, Fusion, Cyber, Retro, Tactical) with instant audio preview.",
+      "Choose a startup boot chime (Fusion rise, Raven pulse, Retro power-up, Cockpit ready, Soft chime) and volume.",
+    ],
+    controls: "Applies live from G3 Boot Launcher → Personalize or More → G3 Fusion → Mods → Sounds.",
+  },
+  screencast: {
+    how: "Streams live goggles video (drone feed + OSD or clean camera) over USB-C or Wi-Fi to a PC or web browser.",
+    steps: [
+      "Start Screen Cast from More → G3 Fusion → Mods → Screen Cast or the Web Panel.",
+      "Combine with the Network module's 5 GHz hotspot for wireless spectator viewing at the field.",
+    ],
+    controls: "Zero extra receivers needed for spectators.",
+  },
+  osd_fonts: {
+    how: "HD MSP DisplayPort OSD font packs for Betaflight, INAV, ArduPilot, and Kiss plus goggles readout font selection.",
+    steps: [
+      "Pick from 12 HD OSD font packs (Clarity, Walksnail, Vision, Sneaky, Bold, Retro, etc.) and icon sets.",
+      "Upload your own custom font packs directly from the browser Web Panel.",
+    ],
+    controls: "Switch directly on the goggles via Boot Launcher → Personalize or the Web Panel.",
+  },
+  aircraft_list: {
+    how: "Hides aircraft models you do not fly from DJI's Select Aircraft menu to keep switching fast and uncluttered.",
+    steps: [
+      "Open More → G3 Fusion → Mods → Aircraft List and uncheck models you don't own.",
+      "Keep only your active digital drones and ANALOG visible.",
+    ],
+    controls: "Live toggles, 100% reversible.",
+  },
+  network: {
+    how: "Creates a 2.4/5 GHz Wi-Fi hotspot directly on the goggles or joins an existing Wi-Fi network.",
+    steps: [
+      "Open More → G3 Fusion → Mods → Network to enable Hotspot or Client mode.",
+      "Use for wireless Screen Cast, network debugging, and wireless casting.",
+    ],
+    controls: "Displays live IP address and link state right on the Console Home screen.",
+  },
+};
+
+export function getModuleGuide(id: string, lang: Lang): ModuleGuide | null {
+  const dict = lang === "es" ? ES : EN;
+  return dict[id] ?? EN[id] ?? null;
+}

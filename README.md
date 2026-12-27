@@ -51,7 +51,8 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 | Mod | Version | Platforms | Default | Highlights |
 | :--- | :---: | :---: | :---: | :--- |
 | **G3 Boot Launcher** (`cockpit_launcher`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Console-style cockpit launcher opening automatically on boot over DJI's UI (`Fullscreen` or `Overlay card`; press `BACK` or pick *Fly Digital* anytime). Features a unified live **Personalize** tab (change all 14 UI themes, 10 wallpapers, 9 sound packs, 5 boot chimes, 12 Betaflight/INAV HD OSD fonts & Head Gestures directly on the goggles), **FPV Lap Timer**, **Pre-Flight Checklist**, **5.8 GHz Scan Spectrum**, **MicroSD DVR Browser**, and live hardware telemetry. |
-| **PC Display** (`pcdisplay`) | `0.6.0` | G3 | Yes | Use your goggles as a sharp 1080p OLED monitor for your PC over USB-C with **100 Hz IMU head tracking** (live WebCodecs panel in the browser or [`eyepiece-pc`](https://github.com/tinkerglass-org/eyepiece-pc)). |
+| **PC Display & Phone Cinema** (`pcdisplay`) | `0.7.0` | G3 | Yes | **ENHANCED:** 1080p OLED monitor for your PC over USB-C with **100 Hz IMU head tracking**, **PLUS Phone Cinema Mode** — play local `.mp4`/`.mkv`/`.webm` movies directly from your **Android phone** in 2D 1080p or hardware 3D SBS (`2560×720` dual-VOP) with theater zoom & Bluetooth lip-sync while stereo audio plays straight to your phone's Bluetooth earbuds! |
+| **Cinema Player — microSD** (`cinema_player`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Standalone H.264/HEVC `.mp4`/`.mov` movie player running directly on Goggles 3 via **VC8000D** hardware decode onto `VIDEO0` (2D Cinema & hardware 3D SBS, joystick play/pause & ±10/30 s IDR keyframe seek; video-only due to G3 hardware lacking speaker/BT audio). |
 | **Head Gestures** (`head_gestures`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Hands-free 100 Hz IMU cockpit gestures (`core.hub`) — safe double-turn left shows a translucent, theme-aware **Telemetry HUD** (goggles battery & pack temp, CPU/RF thermals, fan RPM, microSD free space, armed/flight timer & live yaw tape); double-turn right toggles **1080p DVR recording** (`RecordManager`), plus **Quick Mute**, **Real View** (disarmed digital only), and **Open Console** (disarmed only). Toggle off in menu before using Avata 2 native Head Tracking. |
 | **UI Themes** (`themes`) | `1.1.0` | G3, N3 | Yes | **NEW:** Live color palette & widget shape engine (`TG_PALETTE_VERSION_STYLED`). **14 curated interfaces**: **Fusion Emerald**, **Material You**, **Antigravity**, **macOS Sequoia**, **PlayStation PS5**, **VisionOS Glass**, **Steam Deck**, **Raven Crimson**, **Cyberpunk Neon**, **Tactical Amber**, **OLED Pure Black**, **Arctic Blue**, **Retro 95** (beveled 3D panels, checkboxes & trackbars), and stock **Tinkerglass**, plus Rounded / Sharp / Retro Bevel overrides and live Web Panel. |
 | **Background** (`background`) | `4.7.0` | G3, N3 | Yes | **ENHANCED:** **10 OLED-calibrated dark 1920×1080 wallpapers** (`tinkerglass`, `Fusion`, `Cockpit`, `Carbon`, `Cyber`, `Crimson`, `Stealth`, `Aurora`, `Stars`, `Contours`), strict hardware-JPEG compliance & dark menu contrast zones, plus custom image upload straight from your browser. |
@@ -82,6 +83,68 @@ Verified on every CI run by [`mods/analog/test/fusion_bench_test.c`](mods/analog
 | **4-antenna 120° fading handoff (`mrc4.c`)** | Reference jump on 2× power switch | **Max seam `2 / 256` turn** | Phase-continuous M2M4 + 4×4 covariance on ARM64 too |
 
 > *Note: synthetic host tests verify DSP math and regressions; always validate first on physical hardware with **Just try it (RAM)** before enabling auto-start.*
+
+### Analog Latency Breakdown (`analog` 0.4.0)
+
+- **Camera → Eye total latency on DJI Goggles 3:** **~27 ms** (240 fps camera measurement on Tinkerglass G3 vs ~21 ms on a dedicated Skyzone 04X Pro OLED analog goggle — broken down into VTX/camera ~1–2 ms, Sparrow2 CP 4-antenna offload 0.46 ms, USB + 7-tap `iqlp` 0.2 µs, line decode + OSD-aware cubic scaling, beam-chasing OLED lead ~1 ms, and 60 Hz panel scanout).
+- **Algorithmic latency added by the merged G3 Fusion DSP:** **`+0.065 µs` (1 extra sample lookahead @ 15.36 MSPS for `CVBS_CLICK_HYBRID`; `0 µs` for SmartColor, Auto NTSC Setup, Field IQM Steady Black, and 0-phase Gaussian PQ)** — **zero extra frames of delay**.
+- **Software E2E pipeline measurement (36 full NTSC fields, 15.36 MSPS → 1440×1080 NV12, 16.68 ms budget):** Clean `13.00 → 13.60 ms/field` (single-threaded scalar C on x86_64; on Goggles 3 ARM64, decode & scale run on two parallel cores with 128-bit NEON!).
+
+---
+
+## Complete Module-by-Module Guide (How Every Module Works)
+
+### 1. PC Display & Phone Cinema (`pcdisplay` v0.7.0)
+Turns DJI Goggles 3 into a sharp 1080p OLED display using the goggles' hardware **VC8000D** H.264/HEVC decoder and zero-copy `VIDEO0` scan-out:
+- **Mode A — Phone Cinema Mode (Android Phone + Bluetooth Earbuds!):**
+  > *Why?* DJI Goggles 3 have no built-in speaker and do not support Bluetooth audio headphones (their Bluetooth 5.0 chip only talks to DJI Fly / Motion Controllers). Phone Cinema solves this cleanly:
+  1. Pair your **Bluetooth earbuds/headphones** directly to your **Android phone**.
+  2. Connect your phone to DJI Goggles 3 using a **USB-C data cable**.
+  3. Open **[https://g3fusion.pedritapps.com](https://g3fusion.pedritapps.com)** in **Chrome / Edge / Brave** → Connect → **PC Display → Open Panel → `Cinema · Local Video (Phone & PC)`**.
+  4. Pick any movie file (`.mp4`, `.mkv`, `.webm`, `.mov`) on your phone, choose **2D Cinema (1920×1080)** or **3D Half/Full-SBS (2560×720 hardware dual-VOP 3D)**, select comfortable screen zoom (`90%` / `78%`) and optional **Bluetooth lip-sync delay (`0–280 ms`, try `120–160 ms`)**, and tap **Play on Goggles 3**.
+  5. Your phone plays stereo audio to your Bluetooth earbuds while encoding video frames via hardware WebCodecs over WebUSB straight to the OLED panels!
+- **Mode B — Desktop PC Monitor + 100 Hz Head Tracking:**
+  - Connect a Windows/macOS/Linux PC over USB-C, switch to **`Desktop Screen Share (PC)`** (60 or 100 fps, optional 100 Hz IMU head tracking) — or run [`eyepiece-pc`](https://github.com/tinkerglass-org/eyepiece-pc) (`http://127.0.0.1:4174/`) for lowest-latency flight sims and `opentrack`.
+  - *(Note: `pcdisplay_bridge` also supports `-p 4175 -A` TCP listening for future wireless Android screen-mirroring apps over the goggles' 5 GHz Wi-Fi hotspot.)*
+
+### 2. Cinema Player — microSD (`cinema_player` v0.1.0 · BETA)
+Standalone microSD H.264/HEVC movie player — no phone or PC needed:
+1. Copy `.mp4` / `.mov` / `.m4v` files into `/Movies`, `/Cinema`, or `/DCIM/100MEDIA` on your microSD card.
+2. Open **More → G3 Fusion → Mods → Cinema Player** (or launch from **G3 Boot Launcher**).
+3. Select **2D Cinema** or **3D SBS (Hardware)** in Settings and press **OK** on any movie.
+- **Controls:** `OK` = Pause/Resume · `LEFT`/`RIGHT` = Seek `±10 s` / `±30 s` (snaps cleanly to nearest IDR keyframe) · `UP` = Restart · `BACK` = Exit & restore DJI UI.
+- **Audio note:** Video-only on Goggles 3 hardware (no speaker/BT audio); use **PC Display Phone Cinema** above when you want Bluetooth earbud audio.
+
+### 3. G3 Boot Launcher (`cockpit_launcher` v0.1.0 · BETA)
+Console-style cockpit home opening automatically on boot over DJI's UI (`Fullscreen` or `Overlay card`, skipped if O4 armed; press `BACK` or **Fly Digital** anytime):
+- **7 Tabs:** `Launch` (O4/O3, Analog, PC Display, Cinema Player, Screen Cast, ELRS Backpack, Head Gestures, Wi-Fi), `Personalize` (live switcher for all 14 UI themes, shapes, 10 wallpapers, 9 sound packs, 5 boot chimes, 12 OSD fonts & Head Gestures), `Timer` (FPV Lap Timer), `Checks` (8-item Pre-Flight Checklist with live battery/SD), `5.8G Spectrum` (reads `scan-results.txt`), `Media` (microSD DVR browser), `System` (live Battery, CPU/RF temp, Fan RPM, RAM, Reload UI).
+
+### 4. Analog FPV — G3 Fusion (`analog` v0.4.0 · BETA)
+Single unified 5.8 GHz 4-antenna analog receiver fusing Tinkerglass + Raven DSP (see benchmark & latency above). Select **ANALOG** inside DJI's stock *Select Aircraft* menu; push joystick **UP** over live video for the Quick Bar.
+
+### 5. Head Gestures (`head_gestures` v0.1.0 · BETA)
+100 Hz IMU hands-free controls (`core.hub`): safe **Double gesture** default — double-turn left shows the translucent **Telemetry HUD** (battery, CPU/RF temp, fan, SD free, armed & flight timer); double-turn right toggles **1080p DVR recording**; also supports **Quick Mute**, **Real View** (disarmed only), and **Open Console** (disarmed only). Disable before using Avata 2 native Head Tracking.
+
+### 6. UI Themes (`themes` v1.1.0 · G3 + N3)
+Live palette & widget style engine (`TG_PALETTE_VERSION_STYLED`) with **14 curated OLED interfaces** (Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 beveled 3D, Tinkerglass) — switches instantly with zero restart.
+
+### 7. Background (`background` v4.7.0 · G3 + N3)
+**10 OLED-calibrated dark 1920×1080 home wallpapers** plus browser photo upload (converted client-side to strict DJI hardware-JPEG 4:4:4). Leaves stock DJI wallpapers untouched.
+
+### 8. Sounds (`sounds` v1.4.0 · G3)
+**9 piezo button sound packs**, **5 asynchronous startup melodies**, and live **10–200% buzzer volume** scaling — all previewable live on the goggles.
+
+### 9. Screen Cast (`screencast` v0.5.0 · BETA)
+Streams live goggles video (drone feed + OSD or clean camera) over USB-C or Wi-Fi to a PC or browser for spectators.
+
+### 10. OSD Fonts (`osd_fonts` v0.4.0)
+**12 HD MSP DisplayPort OSD font packs** for Betaflight, INAV, ArduPilot, and Kiss + goggles readout fonts + custom browser upload.
+
+### 11. Aircraft List (`aircraft_list` v1.1.2)
+Hide unused DJI aircraft models from the *Select Aircraft* menu so only the rigs you actually fly (and ANALOG) appear.
+
+### 12. Network (`network` v0.3.0 · BETA)
+Creates a 2.4/5 GHz Wi-Fi hotspot directly on the goggles or joins an existing Wi-Fi network for wireless Screen Cast, debugging, and wireless casting.
 
 ---
 

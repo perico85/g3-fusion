@@ -1,0 +1,66 @@
+{
+  "schema": 3,
+  "sdk": "^1.6.0",
+  "id": "cinema_player",
+  "name": "Cinema Player (microSD)",
+  "version": "0.1.0",
+  "summary": "Standalone microSD H.264/HEVC movie player using Goggles 3 VC8000D hardware decode, 2D & 3D SBS modes, and IDR seeking.",
+  "description": "Browse and play .mp4, .mov, .m4v, .h264, and .hevc video files directly from your microSD card (/Movies, /Cinema, or /DCIM/100MEDIA) on the DJI Goggles 3 OLED panels via hardware VC8000D zero-copy VIDEO0 scan-out. Supports 2D Cinema and hardware 3D Side-by-Side (2560x720 dual-VOP), joystick play/pause (OK), ±10 s / ±30 s keyframe seeking (LEFT/RIGHT), and loop playback. Note: DJI Goggles 3 hardware has no speaker or Bluetooth A2DP audio output — playback is video-only (for movies with Bluetooth earbuds, use PC Display Phone Cinema Mode from your Android phone over USB-C).",
+  "authors": [
+    { "name": "G3 Fusion" }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "platforms": { "zv902": "1.0.1600" },
+  "requires": { "core.display": "^1.2.0", "core.menu": "^1.0.0" },
+  "default": false,
+  "maturity": "beta",
+  "capabilities": [
+    "scans /Movies, /Cinema, and /DCIM/100MEDIA on the microSD card for .mp4/.mov/.h264/.hevc files",
+    "decodes H.264 and HEVC natively on the goggles' VC8000D hardware decoder onto VIDEO0 (2D or hardware 3D SBS)",
+    "hides DJI's GUI cleanly via core.display's gui_hide lease during playback and restores it automatically on exit or crash",
+    "takes the goggles' 5D joystick during playback for pause/resume (OK), keyframe seek (LEFT/RIGHT), and exit (BACK)"
+  ],
+  "build": {
+    "bins": {
+      "cinema_player": {
+        "src": ["cinema_app.c"],
+        "use": ["ui"],
+        "libs": ["dl", "m"]
+      }
+    }
+  },
+  "menu": [
+    {
+      "label": "Cinema Player",
+      "subtitle": "Play microSD H.264/HEVC movies in 2D or 3D SBS",
+      "run": "cinema_player",
+      "priority": 140,
+      "kind": "app"
+    }
+  ],
+  "config": {
+    "display_mode": {
+      "type": "enum",
+      "label": "Display mode",
+      "default": "2D Cinema",
+      "options": ["2D Cinema", "3D SBS (Hardware)"],
+      "live": true,
+      "help": "2D Cinema shows standard 1920x1080 video on both eyes. 3D SBS switches the goggles' display controller to hardware dual-VOP 3D timing (2560x720, left/right eye)."
+    },
+    "seek_step": {
+      "type": "enum",
+      "label": "Seek step (Left/Right)",
+      "default": "10 s",
+      "options": ["10 s", "30 s"],
+      "live": true,
+      "help": "How far LEFT/RIGHT jumps to the nearest IDR keyframe during playback."
+    },
+    "loop_video": {
+      "type": "bool",
+      "label": "Loop playback",
+      "default": false,
+      "live": true,
+      "help": "Automatically restart the movie from the beginning when it reaches the end."
+    }
+  }
+}
