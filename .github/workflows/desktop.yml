@@ -152,8 +152,8 @@ jobs:
           3. Plug in Goggles 3 via USB-C **or** click **Buscar Wi-Fi 5 GHz** while `Remote Display` is open on the goggles.
           EOF
           )
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --clobber
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           else
-            gh release create "$TAG" release-assets/* --title "G3 Fusion Desktop $TAG" --notes "$NOTES"
+            gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --title "G3 Fusion Desktop $TAG" --notes "$NOTES"
           fi
