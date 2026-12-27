@@ -7,7 +7,7 @@
  *   - Tab 1 Personalize: Live on-goggle switcher for all 14 UI Themes, 4 Widget Shapes,
  *                        10 OLED Wallpapers, 9 Sound Packs, 5 Boot Chimes, Buzzer Volume,
  *                        12 HD Betaflight/INAV OSD Fonts, Overlay Icons, Goggles OSD Font,
- *                        and Head Gestures settings — updates config/*.conf atomically &
+ *                        and Head Gestures settings — updates config .conf files atomically &
  *                        re-skins the launcher live in front of your eyes!
  *   - Tab 2 Lap Timer:   Interactive FPV stopwatch & split lap recorder (best/avg/delta).
  *   - Tab 3 Checklist:   Pre-flight FPV checklist with live auto-checked Battery & SD.
@@ -117,6 +117,10 @@ static const char *strf(const char *fmt, ...) {
 static char g_run_root[256];
 static char g_cur_dir[256];
 static char g_cfg_dir[256];
+static char g_sd_dcim[256];
+static char g_sd_root[256];
+static char g_analog_scan[256];
+static char g_analog_conf[256];
 
 static struct {
     int analog, raven, pcdisplay, screencast, backpack, head_gestures, network;
@@ -134,9 +138,15 @@ static int mod_installed(const char *id) {
 static void init_env(void) {
     const char *rr = getenv("TG_RUN_ROOT");
     const char *cd = getenv("TG_CURRENT_DIR");
-    snprintf(g_run_root, sizeof g_run_root, "%s", rr && *rr ? rr : TG_PATH_RUN);
-    snprintf(g_cur_dir, sizeof g_cur_dir, "%s", cd && *cd ? cd : TG_PATH_CURRENT);
-    snprintf(g_cfg_dir, sizeof g_cfg_dir, "%s", TG_PATH_CONFIG);
+    if (rr && *rr) snprintf(g_run_root, sizeof g_run_root, "%s", rr);
+    else tgc_path(g_run_root, sizeof g_run_root, TG_PATH_RUN);
+    if (cd && *cd) snprintf(g_cur_dir, sizeof g_cur_dir, "%s", cd);
+    else tgc_path(g_cur_dir, sizeof g_cur_dir, TG_PATH_CURRENT);
+    tgc_path(g_cfg_dir, sizeof g_cfg_dir, TG_PATH_CONFIG);
+    tgc_path(g_sd_dcim, sizeof g_sd_dcim, SD_DCIM);
+    tgc_path(g_sd_root, sizeof g_sd_root, SD_ROOT);
+    tgc_path(g_analog_scan, sizeof g_analog_scan, ANALOG_SCAN);
+    tgc_path(g_analog_conf, sizeof g_analog_conf, ANALOG_CONF);
 
     g_has.analog        = mod_installed("analog");
     g_has.raven         = mod_installed("twotoz_analog");
@@ -203,15 +213,15 @@ static void hw_sample(hw_t *h) {
     }
 
     /* CPU temp */
-    char p[TGC_PATH_MAX], b[512];
-    tgc_join(p, sizeof p, TG_PATH_SOC_MONITOR, "start");
-    if (tgc_read(p, b, sizeof b) > 0 && atoi(b) != 0) {
+    char rel[TGC_PATH_MAX], p[TGC_PATH_MAX], b[512];
+    tgc_join(rel, sizeof rel, TG_PATH_SOC_MONITOR, "start");
+    if (tgc_read(tgc_path(p, sizeof p, rel), b, sizeof b) > 0 && atoi(b) != 0) {
         int v[8], n = 0;
         for (; n < 8; n++) {
             char f[16];
             snprintf(f, sizeof f, "temp%d", n);
-            tgc_join(p, sizeof p, TG_PATH_SOC_MONITOR, f);
-            if (tgc_read(p, b, sizeof b) <= 0) break;
+            tgc_join(rel, sizeof rel, TG_PATH_SOC_MONITOR, f);
+            if (tgc_read(tgc_path(p, sizeof p, rel), b, sizeof b) <= 0) break;
             v[n] = atoi(b);
         }
         if (n > 0) {
@@ -242,7 +252,8 @@ static void hw_sample(hw_t *h) {
     }
 
     /* RAM & Uptime */
-    if (tgc_read("/proc/meminfo", b, sizeof b) > 0) {
+    if (tgc_read(tgc_path(p, sizeof p, "/proc/meminfo"), b, sizeof b) > 0 ||
+        tgc_read("/proc/meminfo", b, sizeof b) > 0) {
         const char *mt = strstr(b, "MemTotal:"), *ma = strstr(b, "MemAvailable:");
         unsigned long long tot = 0, av = 0;
         if (mt && ma && sscanf(mt, "MemTotal: %llu", &tot) == 1 && sscanf(ma, "MemAvailable: %llu", &av) == 1 && tot > 0) {
@@ -252,14 +263,15 @@ static void hw_sample(hw_t *h) {
             h->has_ram = 1;
         }
     }
-    if (tgc_read("/proc/uptime", b, sizeof b) > 0) {
+    if (tgc_read(tgc_path(p, sizeof p, "/proc/uptime"), b, sizeof b) > 0 ||
+        tgc_read("/proc/uptime", b, sizeof b) > 0) {
         double up = 0;
         if (sscanf(b, "%lf", &up) == 1 && up >= 0) h->uptime_s = (long)up;
     }
 
     /* MicroSD / Data storage */
     struct statvfs v;
-    if ((statvfs(SD_DCIM, &v) == 0 || statvfs(SD_ROOT, &v) == 0) && v.f_blocks > 0) {
+    if ((statvfs(g_sd_dcim, &v) == 0 || statvfs(g_sd_root, &v) == 0) && v.f_blocks > 0) {
         unsigned long long bs = v.f_frsize ? v.f_frsize : v.f_bsize;
         unsigned long long tot = (unsigned long long)v.f_blocks * bs;
         unsigned long long freeb = (unsigned long long)v.f_bavail * bs;
@@ -267,7 +279,7 @@ static void hw_sample(hw_t *h) {
         h->sd_free_gb = (double)freeb / (1024.0 * 1024.0 * 1024.0);
         h->sd_pct = tot ? (int)((tot - freeb) * 100ULL / tot) : 0;
         h->has_sd = 1;
-    } else if (statvfs(TG_PATH_DATA_ROOT, &v) == 0 && v.f_blocks > 0) {
+    } else if (statvfs(tgc_path(p, sizeof p, TG_PATH_DATA_ROOT), &v) == 0 && v.f_blocks > 0) {
         unsigned long long bs = v.f_frsize ? v.f_frsize : v.f_bsize;
         unsigned long long tot = (unsigned long long)v.f_blocks * bs;
         unsigned long long freeb = (unsigned long long)v.f_bavail * bs;
@@ -280,9 +292,9 @@ static void hw_sample(hw_t *h) {
 
     /* Last Analog channel */
     char band[8], chs[8], mhzs[16];
-    if (cl_conf_get(ANALOG_CONF, "band", band, sizeof band, "") &&
-        cl_conf_get(ANALOG_CONF, "channel", chs, sizeof chs, "") &&
-        cl_conf_get(ANALOG_CONF, "freq_mhz", mhzs, sizeof mhzs, "")) {
+    if (cl_conf_get(g_analog_conf, "band", band, sizeof band, "") &&
+        cl_conf_get(g_analog_conf, "channel", chs, sizeof chs, "") &&
+        cl_conf_get(g_analog_conf, "freq_mhz", mhzs, sizeof mhzs, "")) {
         int mhz = atoi(mhzs);
         if (mhz >= 5000 && mhz <= 6100) {
             snprintf(h->analog_ch, sizeof h->analog_ch, "%c%d", band[0], atoi(chs) + 1);
@@ -932,8 +944,8 @@ int main(int argc, char **argv) {
     hw_sample(&hw);
     pers_load(&pers);
     char scan_buf[16384];
-    if (tgc_read(ANALOG_SCAN, scan_buf, sizeof scan_buf) > 0) cl_scan_parse(scan_buf, &scan);
-    cl_media_scan(SD_DCIM, &media);
+    if (tgc_read(g_analog_scan, scan_buf, sizeof scan_buf) > 0) cl_scan_parse(scan_buf, &scan);
+    cl_media_scan(g_sd_dcim, &media);
 
     char note[64] = "";
     int note_fail = 0;
@@ -944,6 +956,9 @@ int main(int argc, char **argv) {
     static const int TAB_ICONS[TAB_COUNT] = {
         TG_ICON_HOME, TG_ICON_PICTURE, TG_ICON_CLOCK, TG_ICON_INFO,
         TG_ICON_SIGNAL, TG_ICON_STORAGE, TG_ICON_CPU,
+    };
+    static const char *const RAIL_LABELS[TAB_COUNT] = {
+        "Launch", "Personalize", "Timer", "Checks", "Spectrum", "Media", "System",
     };
 
     for (;;) {
@@ -990,7 +1005,7 @@ int main(int argc, char **argv) {
             } else if (i == TAB_MEDIA && media.total_clips > 0) {
                 val = strf("%d", media.total_clips);
             }
-            tabs[i] = (tg_ui_tab){ .label = CL_TABS[i], .icon = TAB_ICONS[i], .dot = dot, .value = val };
+            tabs[i] = (tg_ui_tab){ .label = RAIL_LABELS[i], .icon = TAB_ICONS[i], .dot = dot, .value = val };
         }
 
         tg_ui_line live[2];
@@ -1069,10 +1084,10 @@ int main(int argc, char **argv) {
             else if (key == TG_UI_RIGHT || key == TG_UI_OK) {
                 focus = 1;
                 sel = 0;
-                if (tab == TAB_SPECTRUM && tgc_read(ANALOG_SCAN, scan_buf, sizeof scan_buf) > 0)
+                if (tab == TAB_SPECTRUM && tgc_read(g_analog_scan, scan_buf, sizeof scan_buf) > 0)
                     cl_scan_parse(scan_buf, &scan);
                 else if (tab == TAB_MEDIA)
-                    cl_media_scan(SD_DCIM, &media);
+                    cl_media_scan(g_sd_dcim, &media);
             }
             continue;
         }

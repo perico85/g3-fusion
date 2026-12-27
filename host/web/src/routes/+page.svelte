@@ -2,6 +2,7 @@
   import { resolve } from "$app/paths";
   import GogglesPreview from "#web/components/GogglesPreview.svelte";
   import Icon, { type IconName } from "#web/components/Icon.svelte";
+  import LauncherShowcase from "#web/components/LauncherShowcase.svelte";
   import { t } from "#web/i18n.svelte.ts";
   import { REPO_URL } from "#web/site.ts";
 
@@ -62,6 +63,8 @@
     </div>
   </div>
 </section>
+
+<LauncherShowcase />
 
 <section class="wrap block">
   <div class="sec-head">
