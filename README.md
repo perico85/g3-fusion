@@ -20,7 +20,7 @@ It brings together the best modular architecture, USB tooling, and native UI app
 
 | Goggles Model | Platform ID | Firmware | Install Layout | Support Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 11 mods + Web Panels) |
+| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 12 mods + Web Panels) |
 | **DJI Goggles N3** | `zv300` | `01.00.0900` | Flat `/vendor/tg_*` (`dji_blackbox` channel) | Experimental (Core + Backgrounds + UI Themes) |
 
 ---
@@ -31,6 +31,7 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 
 | Mod | Version | Platforms | Default | Highlights |
 | :--- | :---: | :---: | :---: | :--- |
+| **G3 Boot Launcher** (`cockpit_launcher`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Console-style cockpit launcher opening automatically on boot over DJI's UI (`Fullscreen` or `Overlay card`; press `BACK` or pick *Fly Digital* anytime). Features a unified live **Personalize** tab (change all 14 UI themes, 10 wallpapers, 9 sound packs, 5 boot chimes, 12 Betaflight/INAV HD OSD fonts & Head Gestures directly on the goggles), **FPV Lap Timer**, **Pre-Flight Checklist**, **5.8 GHz Scan Spectrum**, **MicroSD DVR Browser**, and live hardware telemetry. |
 | **PC Display** (`pcdisplay`) | `0.6.0` | G3 | Yes | Use your goggles as a sharp 1080p OLED monitor for your PC over USB-C with **100 Hz IMU head tracking** (live WebCodecs panel in the browser or [`eyepiece-pc`](https://github.com/tinkerglass-org/eyepiece-pc)). |
 | **Head Gestures** (`head_gestures`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Hands-free 100 Hz IMU cockpit gestures (`core.hub`) — safe double-turn left shows a translucent, theme-aware **Telemetry HUD** (goggles battery & pack temp, CPU/RF thermals, fan RPM, microSD free space, armed/flight timer & live yaw tape); double-turn right toggles **1080p DVR recording** (`RecordManager`), plus **Quick Mute**, **Real View** (disarmed digital only), and **Open Console** (disarmed only). Toggle off in menu before using Avata 2 native Head Tracking. |
 | **UI Themes** (`themes`) | `1.1.0` | G3, N3 | Yes | **NEW:** Live color palette & widget shape engine (`TG_PALETTE_VERSION_STYLED`). **14 curated interfaces**: **Fusion Emerald**, **Material You**, **Antigravity**, **macOS Sequoia**, **PlayStation PS5**, **VisionOS Glass**, **Steam Deck**, **Raven Crimson**, **Cyberpunk Neon**, **Tactical Amber**, **OLED Pure Black**, **Arctic Blue**, **Retro 95** (beveled 3D panels, checkboxes & trackbars), and stock **Tinkerglass**, plus Rounded / Sharp / Retro Bevel overrides and live Web Panel. |
@@ -81,7 +82,7 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 # Run TypeScript typecheck + host C/TS test suites (tgd, sdk, analog, background, themes, sounds)
 ./build-and-try-g3.sh test
 
-# Build complete Goggles 3 (zv902) bundle with all 11 mods + embedded web panels
+# Build complete Goggles 3 (zv902) bundle with all 12 mods + embedded web panels
 ./build-and-try-g3.sh build-g3
 
 # Build Goggles N3 (zv300) bundle (Core + Background + UI Themes)

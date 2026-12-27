@@ -1,0 +1,78 @@
+{
+  "schema": 3,
+  "sdk": "^1.6.0",
+  "id": "cockpit_launcher",
+  "name": "G3 Boot Launcher",
+  "version": "0.1.0",
+  "summary": "Console-style boot launcher over DJI's UI with live Theme/Wallpaper/Sound/OSD Font switcher, Lap Timer, Checklist, 5.8 GHz Spectrum & DVR Browser.",
+  "description": "Opens a full-screen (or overlay card) cockpit dashboard automatically when DJI Goggles 3 finish booting — keeping DJI's underlying firmware active for cooling, battery, OLED safety, and O4 link. Jump straight into Digital O4/O3 flight view (or press BACK anytime), Analog FPV, PC Display, Screen Cast, ELRS Backpack, or Head Gestures. Includes a unified Personalize tab to change all 14 UI Themes, widget shapes, 10 OLED Wallpapers, 9 Sound packs, 5 Boot Chimes, Buzzer volume, and 12 HD Betaflight/INAV OSD fonts live right from the goggles — plus built-in FPV Lap Timer, Pre-Flight Checklist, 5.8 GHz Analog Scan Spectrum reader, MicroSD DVR Browser, and live thermal/battery dashboard.",
+  "authors": [
+    { "name": "G3 Fusion" }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "platforms": { "zv902": "1.0.1600" },
+  "requires": { "core.display": "^1.2.0", "core.menu": "^1.0.0" },
+  "default": false,
+  "maturity": "beta",
+  "capabilities": [
+    "optionally opens automatically once per goggles boot via core.menu's launch request (never while an O4 aircraft is armed)",
+    "draws a full-screen or overlay console dashboard using tg_ui and live-syncs with your active UI Theme",
+    "reads and updates settings files under config/*.conf live from the goggles (themes, background, sounds, osd_fonts, head_gestures)",
+    "reads goggles battery, CPU/RF temperature, fan speed, RAM, microSD DCIM recordings, and Analog FPV scan-results.txt",
+    "launches installed mods (Analog FPV, PC Display, Screen Cast, ELRS Backpack, Tinkerglass Console) via core.menu"
+  ],
+  "build": {
+    "preload": {
+      "src": ["cockpit_launcher.c"],
+      "libs": ["dl"]
+    },
+    "bins": {
+      "cockpit_launcher": {
+        "src": ["cockpit_app.c"],
+        "use": ["ui"],
+        "libs": ["m"]
+      }
+    }
+  },
+  "menu": [
+    {
+      "label": "G3 Boot Launcher",
+      "subtitle": "Cockpit home, live personalization, lap timer & FPV tools",
+      "run": "cockpit_launcher",
+      "priority": 100,
+      "kind": "app"
+    }
+  ],
+  "config": {
+    "open_on_boot": {
+      "type": "bool",
+      "label": "Open automatically on boot",
+      "default": true,
+      "live": true,
+      "help": "Launch the G3 Cockpit dashboard automatically once when the goggles start up. Press BACK or select Fly Digital anytime to enter DJI's normal flight view."
+    },
+    "launch_style": {
+      "type": "enum",
+      "label": "Display style",
+      "default": "Fullscreen",
+      "options": ["Fullscreen", "Overlay card"],
+      "live": true,
+      "help": "Fullscreen: dedicated 1080p OLED console dashboard hiding DJI's menu underneath. Overlay card: translucent cockpit card floating over DJI's screen."
+    },
+    "default_tab": {
+      "type": "enum",
+      "label": "Start tab",
+      "default": "Launch",
+      "options": ["Launch", "Personalize", "Lap Timer", "Checklist", "5.8G Spectrum", "Media", "System"],
+      "live": true,
+      "help": "Which dashboard section opens first when launching G3 Boot Launcher."
+    },
+    "skip_when_armed": {
+      "type": "bool",
+      "label": "Skip auto-open if armed",
+      "default": true,
+      "live": true,
+      "help": "Safety guard: never auto-open on boot if a connected DJI O4/O3 aircraft reports motors armed."
+    }
+  }
+}

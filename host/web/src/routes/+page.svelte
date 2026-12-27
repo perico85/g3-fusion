@@ -9,6 +9,7 @@
 
   type ModSpec = { icon: IconName; id: string; name: string; tag: string; desc: string; g3: boolean; n3: boolean };
   const MODS = $derived<ModSpec[]>([
+    { icon: "play", id: "launcher", name: t("mod_launcher_name"), tag: "BOOT HOME · 7 TABS", desc: t("mod_launcher_desc"), g3: true, n3: false },
     { icon: "radio", id: "analog", name: t("mod_analog_name"), tag: "5.8 GHz 4-ANT", desc: t("mod_analog_desc"), g3: true, n3: false },
     { icon: "radio", id: "raven", name: t("mod_raven_name"), tag: "5.8 GHz ALT", desc: t("mod_raven_desc"), g3: true, n3: false },
     { icon: "monitor", id: "pc", name: t("mod_pc_name"), tag: "1080p · 100 Hz", desc: t("mod_pc_desc"), g3: true, n3: false },

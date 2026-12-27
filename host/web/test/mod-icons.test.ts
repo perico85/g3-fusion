@@ -4,6 +4,7 @@ import { modIcon } from "../src/lib/mod-icons.ts";
 
 test("modIcon maps known first-party mod IDs and falls back to puzzle", () => {
   assert.equal(modIcon("pcdisplay"), "monitor");
+  assert.equal(modIcon("cockpit_launcher"), "play");
   assert.equal(modIcon("head_gestures"), "goggles");
   assert.equal(modIcon("themes"), "sparkle");
   assert.equal(modIcon("background"), "image");

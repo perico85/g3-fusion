@@ -41,7 +41,7 @@ const EN = {
   hero_h1_grad: "your own FPV instrument.",
   hero_lede: "Preview real OLED themes, wallpapers, and buzzer startup chimes live right here — then connect USB-C and flash Analog Fusion Pro, Raven QuadFusion, PC Display, and UI mods in one click.",
   hero_cta_app: "Connect via USB-C",
-  hero_cta_mods: "Inspect all 11 modules",
+  hero_cta_mods: "Inspect all 12 modules",
   hero_browsers: "Runs directly in Chrome, Edge, or Brave (desktop & Android). No account, no installs.",
 
   sim_badge: "LIVE OLED COCKPIT PREVIEW · 1920×1080",
@@ -57,12 +57,14 @@ const EN = {
   // Hardware Matrix Section & Module Descriptions
   hw_heading: "Choose your headset",
   hw_sub: "Every binary is cross-compiled and bundled directly inside this page — no external mod proxy needed.",
-  hw_g3_tag: "Full Suite · 11 Modules",
+  hw_g3_tag: "Full Suite · 12 Modules",
   hw_g3_meta: "Firmware 01.00.1600 · Versioned /vendor + RAM Try mode",
   hw_n3_tag: "Experimental · 2 Modules",
   hw_n3_meta: "Firmware 01.00.0900 · Flat /vendor/tg_* layout",
   hw_flash_btn: "Open Flasher for",
 
+  mod_launcher_name: "G3 Boot Launcher & FPV Tools",
+  mod_launcher_desc: "Console dashboard that opens on boot over DJI's UI: switch all 14 themes, 10 wallpapers, sounds & 12 OSD fonts live on the goggles, plus Lap Timer, Pre-Flight Checklist, 5.8 GHz Spectrum & DVR Browser.",
   mod_analog_name: "Analog FPV · Fusion Pro",
   mod_analog_desc: "4-antenna 5.8 GHz analog receiver with M2M4 + phase-aligned CP combiner, continuous fractional panel clock lock (zero blinks), and peak-memory fastgain.",
   mod_raven_name: "Raven Analog · QuadFusion",
@@ -353,7 +355,7 @@ const ES: Dict = {
   hero_h1_grad: "tu propio instrumento FPV.",
   hero_lede: "Prueba aquí mismo los temas OLED reales, los 10 fondos oscuros y las melodías del zumbador — luego conecta el cable USB-C e instala Analog Fusion Pro, Raven QuadFusion, PC Display y temas en un clic.",
   hero_cta_app: "Conectar por USB-C",
-  hero_cta_mods: "Ver los 11 módulos",
+  hero_cta_mods: "Ver los 12 módulos",
   hero_browsers: "Directo en Chrome, Edge o Brave (PC y Android). Sin cuentas ni programas externos.",
 
   sim_badge: "SIMULADOR OLED EN VIVO · 1920×1080",
@@ -368,12 +370,14 @@ const ES: Dict = {
 
   hw_heading: "Elige tus gafas",
   hw_sub: "Todos los binarios están compilados dentro de esta misma web — sin depender de servidores externos.",
-  hw_g3_tag: "Suite Completa · 11 Módulos",
+  hw_g3_tag: "Suite Completa · 12 Módulos",
   hw_g3_meta: "Firmware 01.00.1600 · /vendor versionado + Prueba en RAM",
   hw_n3_tag: "Experimental · 2 Módulos",
   hw_n3_meta: "Firmware 01.00.0900 · Instalación directa /vendor/tg_*",
   hw_flash_btn: "Abrir instalador para",
 
+  mod_launcher_name: "G3 Boot Launcher y Herramientas FPV",
+  mod_launcher_desc: "Lanzador tipo consola al encender sobre DJI: cambia en vivo los 14 temas, 10 fondos, sonidos y 12 fuentes OSD desde las gafas, más Cronómetro de vueltas, Checklist pre-vuelo, Espectro 5.8 GHz y visor DVR.",
   mod_analog_name: "Analog FPV · Fusion Pro",
   mod_analog_desc: "Receptor analógico 5.8 GHz con 4 antenas, combinador CP M2M4 con alineación de fase, reloj de panel fraccional sin parpadeos y fastgain con memoria de pico.",
   mod_raven_name: "Raven Analog · QuadFusion",
@@ -650,7 +654,7 @@ const DE: Dict = {
   hero_h1_grad: "deinem FPV-Instrument.",
   hero_lede: "Teste echte OLED-Themes, 10 Hintergründe und Starttöne live im Simulator — dann USB-C anschließen und Analog Fusion Pro, Raven QuadFusion & PC Display mit einem Klick installieren.",
   hero_cta_app: "Per USB-C verbinden",
-  hero_cta_mods: "Alle 11 Module ansehen",
+  hero_cta_mods: "Alle 12 Module ansehen",
   hero_browsers: "Läuft in Chrome, Edge oder Brave (Desktop & Android). Ohne Account, ohne Installation.",
 
   sim_badge: "LIVE OLED COCKPIT-VORSCHAU · 1920×1080",
@@ -665,12 +669,14 @@ const DE: Dict = {
 
   hw_heading: "Wähle deine Brille",
   hw_sub: "Alle Binaries sind direkt in diese Seite integriert — kein externer Mod-Server nötig.",
-  hw_g3_tag: "Volle Suite · 11 Module",
+  hw_g3_tag: "Volle Suite · 12 Module",
   hw_g3_meta: "Firmware 01.00.1600 · Versioniertes /vendor + RAM-Testmodus",
   hw_n3_tag: "Experimentell · 2 Module",
   hw_n3_meta: "Firmware 01.00.0900 · Flaches /vendor/tg_* Layout",
   hw_flash_btn: "Flasher öffnen für",
 
+  mod_launcher_name: "G3 Boot Launcher & FPV-Tools",
+  mod_launcher_desc: "Konsolen-Dashboard beim Einschalten über dem DJI-Menü: alle 14 Themes, 10 Hintergründe, Sounds & 12 OSD-Fonts live wechseln, plus Rundenzeitmesser, Checkliste, 5,8-GHz-Spektrum & DVR-Browser.",
   mod_analog_name: "Analog FPV · Fusion Pro",
   mod_analog_desc: "4-Antennen-5,8-GHz-Analogempfänger mit M2M4 + phasenkorrigiertem CP-Combiner, flimmerfreiem Panel-Clock-Lock und Peak-Memory-Fastgain.",
   mod_raven_name: "Raven Analog · QuadFusion",
@@ -947,7 +953,7 @@ const FR: Dict = {
   hero_h1_grad: "votre instrument FPV.",
   hero_lede: "Testez en direct les vrais thèmes OLED, les 10 fonds sombres et les sons de démarrage — puis branchez l'USB-C et installez Analog Fusion Pro, Raven QuadFusion et PC Display en un clic.",
   hero_cta_app: "Connecter en USB-C",
-  hero_cta_mods: "Voir les 11 modules",
+  hero_cta_mods: "Voir les 12 modules",
   hero_browsers: "Directement dans Chrome, Edge ou Brave (PC & Android). Sans compte, sans téléchargement.",
 
   sim_badge: "APERÇU COCKPIT OLED EN DIRECT · 1920×1080",
@@ -962,12 +968,14 @@ const FR: Dict = {
 
   hw_heading: "Choisissez votre casque",
   hw_sub: "Tous les binaires sont intégrés dans cette page — aucun serveur externe requis.",
-  hw_g3_tag: "Suite Complète · 11 Modules",
+  hw_g3_tag: "Suite Complète · 12 Modules",
   hw_g3_meta: "Firmware 01.00.1600 · /vendor versionné + Essai en RAM",
   hw_n3_tag: "Expérimental · 2 Modules",
   hw_n3_meta: "Firmware 01.00.0900 · Layout plat /vendor/tg_*",
   hw_flash_btn: "Ouvrir le flasher pour",
 
+  mod_launcher_name: "G3 Boot Launcher & Outils FPV",
+  mod_launcher_desc: "Tableau de bord console au démarrage sur l'UI DJI : changez en direct les 14 thèmes, 10 fonds, sons et 12 polices OSD depuis les lunettes, plus Chrono tours, Checklist pré-vol, Spectre 5,8 GHz et DVR.",
   mod_analog_name: "Analog FPV · Fusion Pro",
   mod_analog_desc: "Récepteur analogique 5,8 GHz 4 antennes avec combineur CP M2M4 à alignement de phase, horloge panneau sans scintillement et fastgain à mémoire de crête.",
   mod_raven_name: "Raven Analog · QuadFusion",
