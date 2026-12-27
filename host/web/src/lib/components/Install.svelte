@@ -9,6 +9,7 @@
   import { installsEnforcing } from "#core/selinux.ts";
   import { targetPlatform } from "#core/contract.ts";
   import { IS_DEV, PREVIEW_PR, SOURCE } from "#web/site.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   import { modIcon } from "#web/mod-icons.ts";
   import InstallSpace from "./InstallSpace.svelte";
@@ -47,20 +48,20 @@
   function toggle(id: string, on: boolean) {
     chosen = on ? [...new Set([...chosen, id])] : chosen.filter((x) => x !== id);
   }
+  const hasBundledMods = $derived(!!app.bundle?.meta.mods.some((mod) => !isCore(mod.manifest.id)));
   const selection = $derived([...new Set([...chosen, ...required.keys()])]);
   const go = (ram: boolean) => app.install(selection, { ram });
 </script>
 
-{#if localModIds.length || app.status?.mods?.some((mod) => mod.kind !== "core") ||
-    (app.bundle && !app.bundle.meta.mods.some((mod) => !isCore(mod.manifest.id)))}
+{#if localModIds.length || (!hasBundledMods && (app.status?.mods?.some((mod) => mod.kind !== "core") || !!app.bundle))}
   <MarketplaceInstall />
 {:else}
 <div class="stack">
   {#if enforcing}
     <div class="note plain">
       <Icon name="info" />
-      <strong>Support for these goggles is experimental.</strong>
-      <span>There is no "Try" on them: an install stays until you uninstall it. If the new version does not start, the previous one comes back by itself.</span>
+      <strong>{t("inst_n3_title")}</strong>
+      <span>{t("inst_n3_body")}</span>
     </div>
   {/if}
   {#if !reinstall}
@@ -70,18 +71,17 @@
   <div class="card main">
     <div class="row between head">
       <div class="stack tight">
-        <span class="eyebrow">{reinstall ? "Your mods" : "Ready to install"}</span>
-        <h2>{reinstall ? "Choose your mods" : "Install tinkerglass"} <span class="ver">{app.bundle?.meta.version ?? ""}</span></h2>
+        <span class="eyebrow">{reinstall ? t("inst_eyebrow_edit") : t("inst_eyebrow_new")}</span>
+        <h2>{reinstall ? t("inst_title_edit") : t("inst_title_new")} <span class="ver">{app.bundle?.meta.version ?? ""}</span></h2>
       </div>
     </div>
     <p class="muted">
       {#if preview}
         {IS_DEV ? "This development build may be unstable." : "This is a preview of unreviewed code."} "Try" runs it until the goggles restart; nothing stays on them.
       {:else if reinstall}
-        The goggles' menu restarts once with the new choice. Your settings stay.
+        {t("inst_desc_edit")}
       {:else}
-        The mods start right away and appear in the goggles' menu. They run until you switch the goggles off; you can
-        make them start by themselves afterwards.
+        {t("inst_desc_new")}
       {/if}
     </p>
 
@@ -96,10 +96,10 @@
             <span class="mico"><Icon name={modIcon(x.id)} size={22} /></span>
             <span class="body">
               <span class="name"><strong>{x.name}</strong>
-                {#if x.default}<span class="pill accent">Recommended</span>{/if}
+                {#if x.default}<span class="pill accent">{t("mods_recommended")}</span>{/if}
                 {#if modMaturity(x) !== "stable"}<span class="pill warn">{modMaturity(x).toUpperCase()}</span>{/if}</span>
               <span class="muted small">{x.summary}</span>
-              {#if needed}<span class="small">Required by {needed}: installed with it.</span>{/if}
+              {#if needed}<span class="small">{t("inst_required_by")} {needed}</span>{/if}
               {#if x.schema === 3 && (!app.fw?.version || !supportsFirmware(x, platform, app.fw.version))}
                 <span class="small warn">Requires platform / firmware: {Object.entries(x.platforms).map(([p, range]) => `${p} ${range}`).join(", ")}.</span>
               {:else if x.schema === 2 && x.firmware && app.fw?.status === "supported" && app.fw.version && !x.firmware.includes(app.fw.version)}
@@ -122,13 +122,13 @@
     <InstallSpace mods={selection} />
     <div class="row actions">
       <button class="primary big" onclick={() => go(false)} disabled={blocked}>
-        <Icon name="download" /> {reinstall ? `Install ${selected} mod${selected === 1 ? "" : "s"}` : "Install"}
+        <Icon name="download" /> {reinstall ? `${t("inst_btn_install_n")} (${selected})` : t("inst_btn_install")}
       </button>
-      {#if reinstall}<button class="ghost" onclick={() => { app.screen = "overview"; void goto(resolve("/app")); }} disabled={!!app.busy}>Cancel</button>{/if}
+      {#if reinstall}<button class="ghost" onclick={() => { app.screen = "overview"; void goto(resolve("/app")); }} disabled={!!app.busy}>{t("inst_btn_cancel")}</button>{/if}
       <!-- not when installed (outside previews): a try would hide the installed mods until the next restart -->
-      {#if (!reinstall || preview) && app.backend.ram}<button class="big ghost" onclick={() => go(true)} disabled={blocked}>Just try it (until restart)</button>{/if}
+      {#if (!reinstall || preview) && app.backend.ram}<button class="big ghost" onclick={() => go(true)} disabled={blocked}>{t("inst_btn_try")}</button>{/if}
     </div>
-    <p class="small muted">{selected - hidden} of {mods.length} selected. The display and menu services come with every install.</p>
+    <p class="small muted">{selected - hidden} / {mods.length} {t("inst_selected_of")}</p>
   </div>
 
   {#if app.lines.length}

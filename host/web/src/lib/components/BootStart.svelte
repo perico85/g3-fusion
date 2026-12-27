@@ -6,6 +6,7 @@
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
   import { bootStartNote, bootStartPause, failedStarts, lastBoot } from "#core/bootstart.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
 
   const note = $derived(bootStartNote());
@@ -27,11 +28,11 @@
     <div class="title">
       <span class="ico"><Icon name="power" size={22} /></span>
       <div class="stack tight">
-        <h3>Temporary install</h3>
-        <span class="small muted">It runs until the goggles restart. Install it to keep it; then it can also start at power-on.</span>
+        <h3>{t("ov_boot_temp_title")}</h3>
+        <span class="small muted">{t("ov_boot_temp_desc")}</span>
       </div>
     </div>
-    <button class="primary" onclick={keep} disabled={!!app.busy}><Icon name="download" size={18} /> Install to keep it</button>
+    <button class="primary" onclick={keep} disabled={!!app.busy}><Icon name="download" size={18} /> {t("ov_boot_keep_btn")}</button>
   </div>
 </div>
 {:else}
@@ -40,18 +41,18 @@
     <div class="title">
       <span class="ico"><Icon name="power" size={22} /></span>
       <div class="stack tight">
-        <h3>Start at power-on</h3>
+        <h3>{t("ov_boot_title")}</h3>
         <span class="small muted">
-          {#if bs === "unavailable"}Not possible on firmware {app.fw?.version ?? "unknown"}: start the mods from this app after each power-on.
-          {:else if bs === "on"}On: {note.what.replace(/^The mods/, "the mods")}
-          {:else if bs === "paused"}Turned itself off. It stays off until you turn it on again.
-          {:else}Off: after a power-off the goggles start as usual, without mods, until you start them here.{/if}
+          {#if bs === "unavailable"}{t("ov_boot_unavail")}
+          {:else if bs === "on"}{t("ov_boot_on")}
+          {:else if bs === "paused"}{t("ov_boot_paused")}
+          {:else}{t("ov_boot_off")}{/if}
         </span>
       </div>
     </div>
     {#if bs !== "unavailable"}
       <label class="switch">
-        <span class="sr">Start automatically at power-on</span>
+        <span class="sr">{t("ov_boot_title")}</span>
         <input type="checkbox" role="switch" id="boot-start" checked={bs === "on"} disabled={!!app.busy && !(app.finalCheck && bs === "on")}
           onchange={(e) => app.bootStart(e.currentTarget.checked)} />
       </label>
@@ -80,7 +81,7 @@
     {/if}
 
     <button class="link small" onclick={() => (more = !more)} aria-expanded={more}>
-      {more ? "Hide the details" : "When does it turn itself off?"}
+      {more ? t("ov_boot_less") : t("ov_boot_more")}
     </button>
     {#if more}
       <div class="rules">

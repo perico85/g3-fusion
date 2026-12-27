@@ -212,6 +212,7 @@ export interface WebOpts extends ProxyOpts {
   bundle?: string[];
   platform?: string[];
   build?: boolean;
+  bundled?: boolean;
   base?: string;
   experimental?: boolean;
   pr?: number;
@@ -248,6 +249,7 @@ const web = program.command("web").description("start the web app with this tree
   .addOption(new Option("--bundle <zips>", "serve these built bundles (comma-separated) instead of building").argParser(csv).conflicts("platform"))
   .addOption(new Option("--platform <ids>", "build for each of these goggles, e.g. zv902,zv300 (comma-separated)").argParser(platformIds).conflicts("bundle"))
   .option("--build", "write the static site (host/web/build) instead of starting a server")
+  .option("--bundled", "allow non-core mods inside static build bundles (for self-contained distributions like G3 Fusion)")
   .addOption(allowEmpty(new Option("--base <path>", "base path of the static site")))
   .option("--experimental", "include experimental mods")
   .addOption(new Option("--pr <n>", "serve the site CI built for this pull request, on a port of its own").argParser(int(1)))
@@ -288,16 +290,17 @@ web.action(act<WebOpts>(async ({ opts, out, json }) => {
     }
     const zips = [...(opts.bundle ?? [])], platforms = [...(opts.platform ?? [])];
     if (!platforms.length) platforms.push(targetPlatform());
+    const coreOnly = staticBuild && !opts.bundled;
     if (!zips.length) {
       if (ndk) {
         out("building the mods…");
-        for (const platform of platforms) zips.push(join(ROOT, (await build(ROOT, { platform, coreOnly: staticBuild, experimental: !!opts.experimental, log: json ? undefined : (s) => out(`  ${s}`) })).zip));
+        for (const platform of platforms) zips.push(join(ROOT, (await build(ROOT, { platform, coreOnly, experimental: !!opts.experimental, log: json ? undefined : (s) => out(`  ${s}`) })).zip));
       } else {
         out("no Android NDK: using the CI bundle of this commit…");
         for (const platform of platforms) zips.push(headCiBundle(ROOT, undefined, platform).zip);
       }
     }
-    await placeBundles(zips, staticBuild);
+    await placeBundles(zips, coreOnly);
 
     if (opts.base !== undefined) env.TG_BASE = opts.base;
     if (opts.sourcePr !== undefined) { env.VITE_TG_SOURCE = "preview"; env.VITE_TG_PR = opts.sourcePr; }

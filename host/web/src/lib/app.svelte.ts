@@ -173,10 +173,14 @@ class App {
   /** running for display: healthy, or the early report says so */
   get running() { return isRunning(this.status); }
   get suspect() { return suspect(this.status); }
+  /** Whether the site's bundle carries non-core mods directly (self-contained distribution). */
+  get hasBundledMods(): boolean {
+    return !!this.bundle?.meta.mods.some((mod) => !isCore(mod.manifest.id));
+  }
   /** what this site's bundle would change on the goggles (a new version, a changed mod), or null */
   get update(): Update | null {
     if (!this.status?.installed || !this.bundle) return null;
-    return this.status.mods?.some((mod) => mod.kind !== "core")
+    return !this.hasBundledMods && this.status.mods?.some((mod) => mod.kind !== "core")
       ? platformUpdateFor(this.status, this.bundle)
       : updateFor(this.status, this.bundle);
   }
@@ -184,7 +188,7 @@ class App {
    *  mode only: the normal install never goes back) */
   get downgrade(): Update | null {
     if (!this.devMode || !this.status?.installed || !this.bundle) return null;
-    return this.status.mods?.some((mod) => mod.kind !== "core")
+    return !this.hasBundledMods && this.status.mods?.some((mod) => mod.kind !== "core")
       ? platformDowngradeFor(this.status, this.bundle)
       : downgradeFor(this.status, this.bundle);
   }
@@ -1086,9 +1090,11 @@ class App {
       if (fw.status !== "supported" && !this.fwAccepted && !(await this.askFirmware(fw, "install"))) return;
       let snapshot = await this.previewSnapshot(g0);
       const confirmed = opts.marketplace;
-      // a persistent install made from a reviewed plan ends the temporary install as its first step
+      const bundle = confirmed?.prepared.bundle ?? await this.loadBundle();
+      const bundledSite = bundle.meta.mods.some((mod) => !isCore(mod.manifest.id));
+      // a persistent install made from a reviewed plan (or bundled site) ends the temporary install as its first step
       const endsTry = !opts.ram && !!snapshot?.ram;
-      if (endsTry && !confirmed?.snapshot?.ram)
+      if (endsTry && !confirmed?.snapshot?.ram && !bundledSite)
         throw new Error("preview the plan first: installing persistently ends the temporary install");
       if (confirmed?.downgrade && (!this.devMode || !opts.downgrade))
         throw new Error("platform downgrades require Developer mode and an explicit downgrade confirmation");
@@ -1101,10 +1107,9 @@ class App {
           throw new Error("boot start changed; preview the marketplace plan again");
         const selected = confirmed.prepared.plan.mods.filter((mod) => !isCore(mod.manifest.id)).map((mod) => mod.manifest.id);
         if (JSON.stringify(mods) !== JSON.stringify(selected)) throw new Error("selection changed; preview the plan again");
-      } else if (snapshot?.mods.length) {
+      } else if (snapshot?.mods.length && !bundledSite) {
         throw new Error("installed mods require an explicit marketplace preview; open Add or remove mods");
       }
-      const bundle = confirmed?.prepared.bundle ?? await this.loadBundle();
       if (endsTry) {
         this.log("ending the temporary install");
         await g0.link.leaveRam();
@@ -1278,7 +1283,7 @@ class App {
   private bootStartNow = (on: boolean) => this.guard(on ? "Turning on start at power-on" : "Turning off start at power-on", async () => {
     // an install from before boot.rc was always installed: reinstall once, then arm
     if (on && !this.status?.boot_start_installed) {
-      if (this.status?.mods?.some((mod) => mod.kind !== "core")) {
+      if (!this.hasBundledMods && this.status?.mods?.some((mod) => mod.kind !== "core")) {
         this.screen = "install";
         throw new Error("preview and install the current mod set before enabling boot start");
       }

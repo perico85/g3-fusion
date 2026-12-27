@@ -8,43 +8,38 @@
   import UpdateNotice from "#web/components/UpdateNotice.svelte";
   import { connection } from "#web/connection.svelte.ts";
   import { firmwareWarning } from "#web/firmware.ts";
+  import { i18n, LANGS, t, type Lang } from "#web/i18n.svelte.ts";
   import { COLORS, DARK } from "#web/pwa.ts";
-  import { DISCORD_URL, IS_DEV, PREVIEW_PR, PREVIEW_TITLE, PREVIEW_URL, REPO_URL, SITE_URL, SOURCE, VERSION } from "#web/site.ts";
+  import { DISCORD_URL, IS_DEV, PREVIEW_PR, PREVIEW_TITLE, PREVIEW_URL, REPO_URL, SITE_URL, SOURCE, UPSTREAM_RAVEN_URL, UPSTREAM_TG_URL, VERSION } from "#web/site.ts";
   import { nextThemeMode, themeColorFor, themeLabel } from "#web/theme.ts";
   import { theme } from "#web/theme.svelte.ts";
   import { updates } from "#web/update.svelte.ts";
-  import firmware from "../../../../contract/firmware.json";
   let { children } = $props();
 
   onMount(() => {
+    i18n.start();
     const stopTheme = theme.start();
     updates.idle = () => !app.g && !app.busy;   // nothing connected, nothing running: a switch costs nothing
     updates.busy = () => !!app.busy;
     void updates.start();
     return stopTheme;
   });
-  // closing the tab mid-operation (install, apply, restart) leaves the goggles half-changed: the
-  // browser's own "leave site?" box. Attached only while busy, a handler costs the page its bfcache.
-  // Connecting changes nothing worth keeping, and a reload is the way out when it hangs.
   const LEAVABLE = ["Connecting", "Reconnecting"];
   $effect(() => {
     if (!app.busy || LEAVABLE.includes(app.busy)) return;
-    const guard = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };   // returnValue: older browsers
+    const guard = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
     addEventListener("beforeunload", guard);
     return () => removeEventListener("beforeunload", guard);
   });
-  // phones: the firmware warning stays on screen, its explanation opens on a tap
   let explain = $state(typeof matchMedia === "undefined" || matchMedia("(min-width: 600px)").matches);
   let fwNoticeOpen = $state(typeof matchMedia === "undefined" || matchMedia("(min-width: 600px)").matches);
   const fwWarn = $derived(firmwareWarning(connection.fw, connection.connected));
   const here = (p: string) => page.url.pathname.endsWith(p) ? "page" : undefined;
-  // the app's state is in this bundle anyway (UpdateNotice); the header shows whether the mods run
   const running = $derived(connection.connected && app.running && !app.lost);
 </script>
 
 <svelte:head>
-  <title>tinkerglass</title>
-  <!-- browser and installed-app title bar: the page background (app.css --bg; previews: --warn-soft) -->
+  <title>G3 Fusion</title>
   {#if theme.mode === "system"}
     <meta name="theme-color" media="(prefers-color-scheme: light)" content={SOURCE === "preview" ? COLORS.warnSoft : COLORS.bg} />
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content={SOURCE === "preview" ? DARK.warnSoft : DARK.bg} />
@@ -59,34 +54,27 @@
       <div class="wrap">
         <div class="pv-top"><Icon name="alert" size={18} /><span class="pv-head">
           {#if IS_DEV}
-            <strong>Development build: latest main branch, not a release.</strong>
+            <strong>Development build: latest branch, not a release.</strong>
           {:else}
             <strong>Unchecked code: a preview of
               {#if PREVIEW_URL}<a href={PREVIEW_URL} target="_blank" rel="noopener">pull request #{PREVIEW_PR}</a>{:else}a pull request{PREVIEW_PR ? ` (#${PREVIEW_PR})` : ""}{/if}.</strong>
             {#if PREVIEW_TITLE}<span class="pv-title" title={PREVIEW_TITLE}>{PREVIEW_TITLE}</span>{/if}
           {/if}
         </span></div>
-        {#if IS_DEV}
-          <span class="pv-body">This build may be unstable; use <a href={SITE_URL}>tinkerglass.org</a> for normal use. "Try" runs it until the goggles restart.</span>
-          <!-- Temporary notice during the mod marketplace rollout; remove once settled. -->
-          <span class="pv-body pv-note"><strong>Temporary notice:</strong> Expect occasional issues and breakage here while the mod marketplace is being rolled out. The current state is already on <a href={SITE_URL}>tinkerglass.org</a>, so please use that instead.</span>
-        {:else}
-          <span class="pv-body">Nobody has reviewed it yet. Use it only if you trust the change. "Try" runs it until the goggles restart.</span>
-        {/if}
+        <span class="pv-body">Use <a href={SITE_URL}>g3fusion.pedritapps.com</a> for normal use. "Try" runs in RAM until the goggles restart.</span>
       </div>
     </div>
   {/if}
-  <!-- Temporary notice until firmware 01.00.1700 is supported; remove once verified. -->
   <div class="fw-advisory" role="alert" data-testid="fw-1700-warning">
     <details class="wrap fw-advisory-in" bind:open={fwNoticeOpen}>
-      <summary><Icon name="alert" size={20} /><strong>Do not update DJI Goggles 3 to firmware 01.00.1700 yet</strong><span class="why">Why?</span></summary>
-      <span class="fw-advisory-body">tinkerglass is tested on firmware {firmware.platforms.zv902.latest} only. Firmware 01.00.1700 is not supported yet — stay on {firmware.platforms.zv902.latest} and do not update with DJI Fly or DJI Assistant 2 until support is announced.</span>
+      <summary><Icon name="alert" size={20} /><strong>{t("fw1700_title")}</strong><span class="why">{t("fw1700_why")}</span></summary>
+      <span class="fw-advisory-body">{t("fw1700_body")}</span>
     </details>
   </div>
   {#if fwWarn}
     <div class="fw" role="alert" data-testid="fw-warning">
       <details class="wrap fw-in" bind:open={explain}>
-        <summary><Icon name="alert" size={24} /><strong>{fwWarn.title}: mods may not work</strong><span class="why">Why?</span></summary>
+        <summary><Icon name="alert" size={24} /><strong>{fwWarn.title}: {t("fw_warn_suffix")}</strong><span class="why">{t("fw1700_why")}</span></summary>
         <span>{fwWarn.body}</span>
       </details>
     </div>
@@ -96,20 +84,29 @@
 <header class="top">
   <div class="wrap top-in">
     <a class="brand" href={resolve("/")}>
-      <!-- the two-lens mark of docs/images/mark.svg, in the theme's colours -->
       <svg viewBox="66 132 380 248" width="46" height="30" aria-hidden="true"><defs><linearGradient id="brand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="190" cy="256" r="104" fill="none" stroke="url(#brand)" stroke-width="40"/><circle cx="190" cy="256" r="38" fill="var(--accent)"/><circle cx="322" cy="256" r="104" fill="none" stroke="url(#brand)" stroke-width="40" opacity="0.45"/></svg>
-      tinkerglass
+      G3 Fusion
     </a>
-    <!-- the app is the centrepiece: always in the middle, the same on every page; it is lit
-         while you are in it, and a green dot on its corner says the mods run (the dot is out of
-         the layout flow, so the header never changes size or moves) -->
     <a class="app" href={resolve("/app")} aria-current={here("/app/") || here("/app/install/")}>
-      <Icon name={connection.connected ? "monitor" : "plug"} size={18} /> App
-      {#if running}<span class="dot live" title="The mods are running"></span><span class="sr">(the mods are running)</span>{/if}
+      <Icon name={connection.connected ? "monitor" : "plug"} size={18} /> {t("nav_app")}
+      {#if running}<span class="dot live" title={t("nav_running")}></span><span class="sr">({t("nav_running")})</span>{/if}
     </a>
     <nav class="row">
-      <a href={resolve("/mods")} aria-current={here("/mods/")}>Mods</a>
-      <a class="hide-xs" href={resolve("/about")} aria-current={here("/about/")}>About</a>
+      <a href={resolve("/mods")} aria-current={here("/mods/")}>{t("nav_mods")}</a>
+      <a class="hide-xs" href={resolve("/about")} aria-current={here("/about/")}>{t("nav_about")}</a>
+      <label class="lang-wrap" aria-label={t("nav_lang_aria")}>
+        <Icon name="globe" size={15} />
+        <select
+          class="lang-select"
+          aria-label={t("nav_lang_aria")}
+          value={i18n.lang}
+          onchange={(e) => i18n.set(e.currentTarget.value as Lang)}
+        >
+          {#each LANGS as l (l.code)}
+            <option value={l.code}>{l.label}</option>
+          {/each}
+        </select>
+      </label>
       <button
         type="button"
         class="theme-btn ghost"
@@ -129,35 +126,37 @@
   <div class="wrap foot">
     <div class="cols">
       <div class="col">
-        <h3>tinkerglass</h3>
+        <h3>{t("foot_project")}</h3>
         <ul>
-          <li><a href={resolve("/app")}>App</a></li>
-          <li><a href={resolve("/mods")}>Mods</a></li>
-          <li><a href={resolve("/about")}>About, credits and licenses</a></li>
+          <li><a href={resolve("/app")}>{t("nav_app")}</a></li>
+          <li><a href={resolve("/mods")}>{t("nav_mods")}</a></li>
+          <li><a href={resolve("/about")}>{t("foot_about")}</a></li>
         </ul>
       </div>
       <div class="col">
-        <h3>Source</h3>
+        <h3>{t("foot_source")}</h3>
         <ul>
-          <li><a href={REPO_URL}>tinkerglass <span class="muted">· Mods, App, CLI</span></a></li>
-          <li><a href="https://github.com/tinkerglass-org/eyepiece-pc">eyepiece-pc <span class="muted">· The PC side of PC Display</span></a></li>
-          <li><a href="https://codeberg.org/tinkerglass">Codeberg <span class="muted">· Mirror</span></a></li>
+          <li><a href={REPO_URL}>g3-fusion <span class="muted">· {t("foot_repo_desc")}</span></a></li>
+          <li><a href="https://github.com/tinkerglass-org/eyepiece-pc">eyepiece-pc <span class="muted">· {t("foot_eyepiece_desc")}</span></a></li>
+          <li><a href={UPSTREAM_TG_URL}>tinkerglass</a> &amp; <a href={UPSTREAM_RAVEN_URL}>raven</a> <span class="muted">· {t("foot_upstream_desc")}</span></li>
         </ul>
       </div>
       <div class="col">
-        <h3>Community</h3>
+        <h3>{t("foot_community")}</h3>
         <ul>
-          <li><a class="ext" href={DISCORD_URL}><Icon name="discord" size={16} /> Discord <span class="muted">· Chat and help</span></a></li>
-          <li><a class="ext" href="{REPO_URL}/issues"><Icon name="github" size={16} /> Issues <span class="muted">· Report a problem</span></a></li>
+          <li><a class="ext" href={DISCORD_URL}><Icon name="discord" size={16} /> Discord <span class="muted">· {t("foot_discord_desc")}</span></a></li>
+          <li><a class="ext" href="{REPO_URL}/issues"><Icon name="github" size={16} /> Issues <span class="muted">· {t("foot_issues_desc")}</span></a></li>
         </ul>
       </div>
     </div>
-    <!-- toolya's attribution must stay in the footer (its AGPL section 7(b) term, see NOTICE) -->
+    <!-- toolya's attribution must stay in the footer (AGPL section 7(b), see NOTICE) -->
     <p class="fine muted">
       <span>
-        tinkerglass {VERSION} is <a class="plain" href="{REPO_URL}/blob/main/LICENSE">free software</a>, based on
-        toolya - <a class="plain" href="https://toolya.dev">https://toolya.dev</a> and <a class="plain" href="https://github.com/grom-labs/natartos">natartos</a>,
-        not affiliated with, authorized, or endorsed by DJI. No tracking.
+        G3 Fusion ({VERSION}) <a class="plain" href="{REPO_URL}/blob/main/LICENSE">{t("foot_fine_pre")}</a>
+        <a class="plain" href={UPSTREAM_TG_URL}>tinkerglass</a> &amp; <a class="plain" href={UPSTREAM_RAVEN_URL}>raven</a>,
+        {t("foot_fine_mid")} - <a class="plain" href="https://toolya.dev">https://toolya.dev</a> and
+        <a class="plain" href="https://github.com/grom-labs/natartos">natartos</a>,
+        {t("foot_fine_post")}
       </span>
     </p>
   </div>
@@ -166,17 +165,13 @@
 <UpdateNotice />
 
 <style>
-  /* stay on screen while scrolling, on every page */
   .banners { position: sticky; top: 0; z-index: 10; }
   .preview { background: var(--warn-soft); color: var(--ink); font-size: 15px; padding-block: 8px; border-bottom: 3px solid var(--warn); }
   .preview a { color: inherit; text-decoration: underline; }
   .preview .pv-top { padding-block: 4px; display: flex; gap: 8px; align-items: center; color: var(--ink); }
   .preview .pv-top :global(svg) { color: var(--warn); flex: none; }
   .preview span { display: block; padding-bottom: 4px; }
-  /* always shown (the banner does not collapse), lined up with the text next to the icon */
   .preview .pv-body { padding-left: 26px; }
-  .preview .pv-note { margin-left: 26px; padding-left: 0; margin-top: 4px; padding-top: 6px; border-top: 1px solid color-mix(in srgb, var(--warn) 35%, transparent); }
-  /* the PR's title on a second line, one line long (the full title on hover and on the PR) */
   .preview .pv-head { display: flex; flex-direction: column; min-width: 0; padding-bottom: 0; }
   .preview .pv-title { padding-bottom: 0; font-size: 0.93em; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .fw { background: var(--warn); color: var(--surface); padding-block: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.15); }
@@ -196,22 +191,23 @@
   .fw-advisory strong { font-size: 15.5px; }
   .fw-advisory-body { display: block; font-size: 14px; max-width: 90ch; padding: 4px 0 2px 30px; }
   .top { border-bottom: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 82%, transparent); backdrop-filter: blur(10px) saturate(1.4); }
-  /* brand left, the app in the middle, the rest right: three columns, so nothing moves between pages */
   .top-in { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; padding-block: 12px; }
-  .brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 760; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; justify-self: start; }
+  .brand { display: inline-flex; gap: 10px; align-items: center; font-weight: 760; font-size: 19px; color: var(--ink); text-decoration: none; letter-spacing: -0.02em; justify-self: start; white-space: nowrap; }
   nav { gap: 4px; justify-self: end; flex-wrap: nowrap; }
-  nav a { color: var(--muted); text-decoration: none; font-weight: 600; padding: 8px 12px; border-radius: 8px; transition: background-color 0.15s, color 0.15s; }
+  nav a { color: var(--muted); text-decoration: none; font-weight: 600; padding: 8px 10px; border-radius: 8px; transition: background-color 0.15s, color 0.15s; white-space: nowrap; }
   nav a:hover { color: var(--ink); background: var(--accent-soft); }
   nav a[aria-current="page"] { color: var(--accent); background: var(--accent-soft); }
-  .theme-btn { width: 38px; height: 38px; min-height: 0; padding: 0; border-radius: 8px; color: var(--muted); }
-  .app { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 26px; border-radius: 999px; font-weight: 720; font-size: 16px; text-decoration: none;
+  .lang-wrap { display: inline-flex; align-items: center; gap: 4px; padding: 0 6px 0 8px; height: 34px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); }
+  .lang-select { border: none; background: transparent; color: var(--ink); font: 650 12.5px/1 var(--f-ui); padding: 2px 2px 2px 0; min-height: 0; cursor: pointer; }
+  .lang-select:focus-visible { outline: none; }
+  .lang-wrap:has(.lang-select:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .theme-btn { width: 36px; height: 36px; min-height: 0; padding: 0; border-radius: 8px; color: var(--muted); }
+  .app { position: relative; display: inline-flex; align-items: center; gap: 8px; padding: 10px 24px; border-radius: 999px; font-weight: 720; font-size: 16px; text-decoration: none;
     background: var(--accent) var(--grad); color: var(--accent-ink); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), var(--glow);
-    transition: box-shadow 0.2s, transform 0.15s, filter 0.15s; }
+    transition: box-shadow 0.2s, transform 0.15s, filter 0.15s; white-space: nowrap; }
   .app:hover { filter: brightness(1.08) saturate(1.1); transform: translateY(-1px); }
   .app:active { transform: translateY(0); }
-  /* on its page: a ring in the header's colour, then the accent */
   .app[aria-current="page"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--accent), var(--glow); }
-  /* running: a bright green dot with a white rim on the pill's corner */
   .app .dot { position: absolute; top: 3px; right: 3px; color: var(--live-dot); width: 10px; height: 10px; outline: 2px solid rgb(255 255 255 / 0.9); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   main { min-height: 62vh; }
@@ -229,7 +225,7 @@
   .fine a.plain:hover { text-decoration: underline; }
   .fine { width: 100%; max-width: none; font-size: 12.5px; padding-top: 16px; border-top: 1px solid var(--line); }
   .fine > span { display: block; max-width: 90ch; margin-inline: auto; text-align: center; }
-  @media (max-width: 600px) {
+  @media (max-width: 680px) {
     .preview { font-size: 14px; padding-block: 4px; }
     .fw { padding-block: 10px; }
     .fw strong { font-size: 15px; }
@@ -240,12 +236,11 @@
     .fw-advisory-body { font-size: 13.5px; }
     .fw-advisory summary { min-height: 44px; }
     .top-in { padding-block: 8px; gap: 8px; }
-    /* touch targets: the brand and the nav links get the full 44 px row; the brand shrinks to its mark */
-    .brand, nav a, .app { min-height: 44px; display: inline-flex; align-items: center; }
+    .brand, nav a, .app { min-height: 42px; display: inline-flex; align-items: center; }
     .brand { font-size: 0; gap: 0; }
-    nav a { padding-inline: 10px; }
-    .theme-btn { width: 44px; height: 44px; }
-    .app { padding-inline: 18px; }
+    nav a { padding-inline: 8px; }
+    .theme-btn { width: 40px; height: 40px; }
+    .app { padding-inline: 16px; font-size: 15px; }
   }
-  @media (max-width: 400px) { .hide-xs { display: none !important; } }
+  @media (max-width: 460px) { .hide-xs { display: none !important; } }
 </style>

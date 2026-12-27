@@ -20,7 +20,9 @@ export const PREVIEW_URL: string | undefined = PREVIEW_PR && SOURCE_URL ? `${SOU
  *  CI), and the sha256 of the one this build was made with; "" when it was built without it */
 export const BUNDLES: Record<string, { path: string; sha256: string }> = JSON.parse(import.meta.env.VITE_TG_BUNDLES || "{}");
 
-/** the project's main site, GitHub home and community chat (linked, never embedded: no third-party requests) */
-export const SITE_URL = "https://tinkerglass.org";
-export const REPO_URL = "https://github.com/tinkerglass-org/tinkerglass";
+/** the project's main site, GitHub home and upstream community links (linked, never embedded: no third-party requests) */
+export const SITE_URL = "https://g3fusion.pedritapps.com";
+export const REPO_URL = "https://github.com/perico85/g3-fusion";
+export const UPSTREAM_TG_URL = "https://github.com/tinkerglass-org/tinkerglass";
+export const UPSTREAM_RAVEN_URL = "https://github.com/raven-analog/raven";
 export const DISCORD_URL = "https://discord.gg/VDQUHDF6An";

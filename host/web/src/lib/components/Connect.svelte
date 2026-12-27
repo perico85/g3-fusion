@@ -3,17 +3,17 @@
   // click is asked for only when the browser needs a fresh permission for the ADB device.
   import { app, type ConnectStage } from "#web/app.svelte.ts";
   import { resolve } from "$app/paths";
+  import { t } from "#web/i18n.svelte.ts";
   import Icon from "./Icon.svelte";
   import UsbClaimNote from "./UsbClaimNote.svelte";
 
   const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const mobile = /iPhone|iPad|iPod|Android/.test(ua);
-  const tap = mobile ? "tap" : "click";
-  const stages: [ConnectStage, string][] = [
-    ["usb", "Unlocking the goggles' USB access"],
-    ["waiting", "Waiting for the goggles to reconnect"],
-    ["reading", "Reading what's on the goggles"],
-  ];
+  const stages = $derived<[ConnectStage, string][]>([
+    ["usb", t("conn_stage_usb")],
+    ["waiting", t("conn_stage_wait")],
+    ["reading", t("conn_stage_read")],
+  ]);
   const at = $derived(stages.findIndex(([k]) => k === app.stage));
   const connecting = $derived(app.screen === "connecting");
 </script>
@@ -22,26 +22,24 @@
   <div class="head">
     <span class="badge"><Icon name="goggles" size={30} /></span>
     <div class="stack tight">
-      <span class="eyebrow">Get started</span>
-      <h2>{app.needClick ? "One more click" : connecting ? "Connecting…" : "Connect your goggles"}</h2>
+      <span class="eyebrow">{t("conn_eyebrow")}</span>
+      <h2>{app.needClick ? t("conn_one_more") : connecting ? t("conn_connecting") : t("conn_title")}</h2>
     </div>
   </div>
 
   {#if app.disconnected && !connecting && !app.needClick}
     <div class="note info" role="status">
       <Icon name="unlink" />
-      <strong>Disconnected</strong>
-      <span>This page let go of the USB connection, nothing else. Nothing on the goggles changed: the mods, start at
-        power-on and every setting are as they were. Other programs (adb, tg, eyepiece-pc) can use the connection now.
-        Connect again any time.</span>
+      <strong>{t("conn_disconnected_title")}</strong>
+      <span>{t("conn_disconnected_body")}</span>
     </div>
   {/if}
 
   {#if app.noneChosen && !connecting}
     <div class="note info" role="status">
       <Icon name="info" />
-      <strong>No device chosen</strong>
-      <span>Goggles not in the list? Check that they are switched on and the USB cable is plugged in, then try again.</span>
+      <strong>{t("conn_none_title")}</strong>
+      <span>{t("conn_none_body")}</span>
     </div>
   {/if}
 
@@ -58,18 +56,18 @@
     </ol>
   {:else}
     <ol class="how">
-      <li>Switch the goggles on and wait for their menu.</li>
-      <li>Plug them into this {mobile ? "phone" : "computer"} with a USB-C cable.</li>
-      <li>{mobile ? "Tap" : "Click"} Connect and choose the goggles in the list.</li>
+      <li>{t("conn_step1")}</li>
+      <li>{mobile ? t("conn_step2_mob") : t("conn_step2_pc")}</li>
+      <li>{mobile ? t("conn_step3_mob") : t("conn_step3_pc")}</li>
     </ol>
   {/if}
 
   <div class="row">
     {#if app.needClick}
-      <button class="primary big" onclick={app.pickDevice} disabled={!!app.busy}><Icon name="plug" /> Choose the goggles</button>
+      <button class="primary big" onclick={app.pickDevice} disabled={!!app.busy}><Icon name="plug" /> {t("conn_btn_choose")}</button>
     {:else}
       <button class="primary big" onclick={app.connect} disabled={!!app.busy}>
-        <Icon name="plug" /> {connecting ? "Connecting…" : "Connect"}
+        <Icon name="plug" /> {connecting ? t("conn_connecting") : t("conn_btn")}
       </button>
     {/if}
   </div>
@@ -80,7 +78,7 @@
     <div class="help">
       {#if !mobile && app.claimError === null}
         <details>
-          <summary>Windows: the goggles don't show up in the list</summary>
+          <summary>{t("conn_win_summary")}</summary>
           <p class="small">Install the WinUSB driver once: open <a href="https://zadig.akeo.ie">Zadig</a>, Options → List All Devices, choose
             <b>BULK Interface (Interface 4)</b> (USB ID 2CA3 0020 04), WinUSB, Install or Replace Driver. Only interface 4 is needed.
             Then replug the goggles and reload this page.</p>
@@ -88,19 +86,18 @@
             (<code>adb kill-server</code>): on Windows only one program can use them at a time.</p>
         </details>
         <details>
-          <summary>Linux: permission denied or goggles don't connect</summary>
+          <summary>{t("conn_linux_summary")}</summary>
           <p class="small">Run these two commands, then replug the goggles:</p>
           <pre class="cmd">echo 'SUBSYSTEM=="usb", ATTR&#123;idVendor&#125;=="2ca3", MODE="0660", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/51-dji-goggles.rules
 sudo udevadm control --reload</pre>
         </details>
       {/if}
       <details>
-        <summary>What does connecting do?</summary>
-        <p class="small">It turns on the goggles' developer access over USB (ADB), the way DJI's own tools do, and reads what is
-          installed. Nothing on the goggles changes until you {tap} Install. A restart of the goggles turns the access off again.</p>
+        <summary>{t("conn_what_summary")}</summary>
+        <p class="small">{t("conn_what_body")}</p>
       </details>
-      <p class="small muted">Having trouble connecting, or want to collect logs and check for other mods?
-        <a href={resolve("/app/diagnostics")}>Run diagnostics</a></p>
+      <p class="small muted">{t("conn_diag_prompt")}
+        <a href={resolve("/app/diagnostics")}>{t("conn_diag_link")}</a></p>
     </div>
   {/if}
 

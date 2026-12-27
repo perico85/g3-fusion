@@ -3,9 +3,11 @@ import type { IconName } from "#web/components/Icon.svelte";
 const MOD_ICONS = new Map<string, IconName>([
   ["pcdisplay", "monitor"],
   ["background", "image"],
+  ["themes", "sparkle"],
   ["sounds", "bolt"],
   ["osd_fonts", "type"],
   ["analog", "radio"],
+  ["twotoz_analog", "radio"],
   ["network", "wifi"],
   ["screencast", "cast"],
   ["aircraft_list", "plane"],

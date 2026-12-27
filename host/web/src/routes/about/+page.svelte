@@ -1,37 +1,37 @@
 <script lang="ts">
-  import { SOURCE_URL } from "#web/site.ts";
+  import { t } from "#web/i18n.svelte.ts";
+  import { REPO_URL, UPSTREAM_RAVEN_URL, UPSTREAM_TG_URL } from "#web/site.ts";
 </script>
 
-<svelte:head><title>tinkerglass — about</title></svelte:head>
+<svelte:head><title>{t("about_title")}</title></svelte:head>
 
 <section class="wrap stack page">
-  <h1>About</h1>
-  <p>
-    tinkerglass is a mod platform for the DJI Goggles 3 (and, experimentally, the Goggles N3): it installs small modules next to the stock
-    software, starts them, and gives the goggles back their stock state when asked.
-  </p>
+  <h1>{t("about_h1")}</h1>
+  <p>{t("about_p1")}</p>
 
-  <h2>Credits</h2>
-  <p>tinkerglass is based on two projects by grom-labs:</p>
+  <h2>{t("about_credits_h2")}</h2>
   <ul>
+    <li><strong>Tinkerglass</strong> — <a href={UPSTREAM_TG_URL}>{UPSTREAM_TG_URL}</a> (AGPL-3.0-or-later): modular runtime, WebUSB/WebADB installer, control link, PC Display, Screen Cast, OSD Fonts, Sounds, Background, Analog FPV, and UI toolkit.</li>
+    <li><strong>Raven Analog</strong> — <a href={UPSTREAM_RAVEN_URL}>{UPSTREAM_RAVEN_URL}</a> (AGPL-3.0-or-later): QuadFusion 4-antenna analog receiver, Sparrow2 RF/CP hooks, SmartColor, and standalone/TG mod distribution by Twotoz &amp; C5VRX contributors.</li>
     <li><strong>toolya</strong> — <a href="https://toolya.dev">https://toolya.dev</a>, by grom-labs (AGPL-3.0)</li>
-    <li><strong>natartos</strong>, by grom-labs (AGPL-3.0)</li>
+    <li><strong>natartos</strong> — <a href="https://github.com/grom-labs/natartos">https://github.com/grom-labs/natartos</a>, by grom-labs (AGPL-3.0)</li>
   </ul>
-  <p class="small muted">Their copyright notices are kept in the NOTICE file that comes with the source.
-    The libraries and fonts tinkerglass ships are listed with their licenses in THIRD-PARTY-NOTICES.</p>
+  <p class="small muted">All upstream copyright notices are preserved in <code>NOTICE</code> and <code>THIRD-PARTY-NOTICES</code> inside the repository.</p>
 
-  <h2>License</h2>
+  <h2>{t("about_license_h2")}</h2>
   <p>
-    tinkerglass is free software: you can redistribute it and/or modify it under the terms of the GNU
-    Affero General Public License, version 3 or (at your option) any later version.
-    It comes with <strong>no warranty</strong>, to the extent permitted by law; see the
-    <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL</a> for details.
+    {t("about_license_p")}
+    <a href="https://www.gnu.org/licenses/agpl-3.0.html">GNU AGPL v3</a>.
   </p>
   <p>
-    Source code: {#if SOURCE_URL}<a href={SOURCE_URL}>{SOURCE_URL}</a>{:else}published with every release of this site{/if}.
+    Source code: <a href={REPO_URL}>{REPO_URL}</a>.
   </p>
 
-  <h2>Trademarks</h2>
-  <p class="small muted">Not affiliated with, authorized, or endorsed by DJI. DJI, Goggles 3, and related
-    product names are trademarks of SZ DJI Technology Co., Ltd.</p>
+  <h2>{t("about_trademarks_h2")}</h2>
+  <p class="small muted">{t("about_trademarks_p")}</p>
 </section>
+
+<style>
+  .page { padding-block: 32px 48px; max-width: 78ch; }
+  ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+</style>

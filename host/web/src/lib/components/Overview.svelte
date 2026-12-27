@@ -17,6 +17,7 @@
   import { readInstalledMods, type InstalledMods } from "#core/mod/installed.ts";
   import { formatKb, sdCard, type SystemInfo } from "#core/sysinfo.ts";
   import { IS_DEV } from "#web/site.ts";
+  import { t } from "#web/i18n.svelte.ts";
 
   const s = $derived(app.status);
   const installedDir = $derived(app.status?.dir);
@@ -65,13 +66,13 @@
   const without = (_id: string) => { openInstall("install"); };
   // a full install of the installed mods (a new version, switched as a whole: no half-updated mix)
   const update = (ram: boolean) => {
-    if (installedMods.length) openInstall("marketplace");
+    if (installedMods.length && !app.hasBundledMods) openInstall("marketplace");
     else void app.install(app.update?.selection ?? app.selection(), { ram });
   };
   const upd = $derived(app.update);
   const down = $derived(upd ? null : app.downgrade);
   const downgrade = (ram: boolean) => {
-    if (installedMods.length) openInstall("marketplace");
+    if (installedMods.length && !app.hasBundledMods) openInstall("marketplace");
     else void app.install(app.downgrade?.selection ?? app.selection(), { ram, downgrade: true });
   };
   // a crash notice can be dismissed; it comes back only for a different crash
@@ -89,7 +90,7 @@
     return () => { live = false; };
   });
   const sd = $derived(info ? sdCard(info.disks) : null);
-  const titles = { running: "Mods are running", starting: "Mods are starting", paused: "Mods are paused", stopped: "Mods are stopped", lost: "Lost the goggles" };
+  const titles = $derived({ running: t("ov_running"), starting: t("ov_starting"), paused: t("ov_paused"), stopped: t("ov_stopped"), lost: t("ov_lost") });
 </script>
 
 <div class="stack">
@@ -112,14 +113,14 @@
       </div>
       <div class="row acts">
         {#if phase === "lost"}
-          <button class="primary" onclick={app.reconnect} disabled={!!app.busy}><Icon name="plug" size={18} /> Reconnect</button>
+          <button class="primary" onclick={app.reconnect} disabled={!!app.busy}><Icon name="plug" size={18} /> {t("ov_btn_reconnect")}</button>
         {:else if phase === "paused"}
-          <button class="primary" onclick={() => app.safeMode(false)} disabled={!!app.busy}><Icon name="play" size={18} /> Resume mods</button>
+          <button class="primary" onclick={() => app.safeMode(false)} disabled={!!app.busy}><Icon name="play" size={18} /> {t("ov_btn_resume")}</button>
         {:else if phase === "stopped"}
-          <button class="primary" onclick={app.start} disabled={!!app.busy}><Icon name="play" size={18} /> Start mods</button>
+          <button class="primary" onclick={app.start} disabled={!!app.busy}><Icon name="play" size={18} /> {t("ov_btn_start")}</button>
         {:else}
-          <button onclick={app.restart} disabled={!!app.busy}><Icon name="refresh" size={18} /> Restart</button>
-          <button onclick={app.stop} disabled={!!app.busy}><Icon name="stop" size={18} /> Stop</button>
+          <button onclick={app.restart} disabled={!!app.busy}><Icon name="refresh" size={18} /> {t("ov_btn_restart")}</button>
+          <button onclick={app.stop} disabled={!!app.busy}><Icon name="stop" size={18} /> {t("ov_btn_stop")}</button>
         {/if}
       </div>
     </div>
@@ -150,7 +151,7 @@
           : app.link ? "Over the control link: no ADB in use" : "Over ADB"}>
         <Icon name={app.lost ? "unlink" : "plug"} size={15} /> USB{app.lost ? " · no answer" : app.dev ? " · ADB" : ""}
         <button class="link" onclick={app.disconnect} disabled={!!app.busy}
-          title="Lets go of USB/ADB so other programs can use the goggles. Nothing on them changes.">Disconnect</button></span>
+          title="Lets go of USB/ADB so other programs can use the goggles. Nothing on them changes.">{t("ov_btn_disconnect")}</button></span>
       {#if app.usbStock}
         <span class="chip warn" title="PC apps (eyepiece-pc, the PC Display panel) need the tinkerglass USB mode. A power-on start enters it by itself; this does it now, until the goggles restart."><Icon name="alert" size={15} /> DJI USB mode
           <button class="link" onclick={app.switchUsb} disabled={!!app.busy}>Switch for PC apps</button></span>
@@ -234,9 +235,9 @@
   {/if}
 
   <div class="tabs" role="tablist">
-    <button role="tab" aria-selected={tab === "mods"} class:active={tab === "mods"} onclick={() => (tab = "mods")}><Icon name="puzzle" size={17} /> Mods</button>
-    <button role="tab" aria-selected={tab === "logs"} class:active={tab === "logs"} onclick={() => (tab = "logs")}><Icon name="log" size={17} /> Logs</button>
-    <button role="tab" aria-selected={tab === "more"} class:active={tab === "more"} onclick={() => (tab = "more")}><Icon name="settings" size={17} /> More</button>
+    <button role="tab" aria-selected={tab === "mods"} class:active={tab === "mods"} onclick={() => (tab = "mods")}><Icon name="puzzle" size={17} /> {t("ov_tab_mods")}</button>
+    <button role="tab" aria-selected={tab === "logs"} class:active={tab === "logs"} onclick={() => (tab = "logs")}><Icon name="log" size={17} /> {t("ov_tab_logs")}</button>
+    <button role="tab" aria-selected={tab === "more"} class:active={tab === "more"} onclick={() => (tab = "more")}><Icon name="settings" size={17} /> {t("ov_tab_more")}</button>
   </div>
 
   {#if tab === "mods"}
@@ -261,7 +262,7 @@
             {/each}
           </div>
           <button class="add-mods" onclick={() => openInstall("install")} disabled={!!app.busy}>
-            <Icon name="puzzle" size={17} /> Add or remove mods
+            <Icon name="puzzle" size={17} /> {t("ov_btn_add_remove")}
           </button>
         </aside>
         <div class="mods-detail">
@@ -289,8 +290,8 @@
       <div class="card">
         <div class="row between">
           <div class="stack tight">
-            <h3>Developer mode</h3>
-            <p class="muted small">A root terminal, the goggles' screen with remote buttons, raw status, experimental mods.</p>
+            <h3>{t("ov_dev_title")}</h3>
+            <p class="muted small">{t("ov_dev_desc")}</p>
           </div>
           <label class="switch"><input type="checkbox" role="switch" checked={app.devMode} disabled={!!app.busy} onchange={(e) => app.setDevMode(e.currentTarget.checked)} /> <span class="small">{app.devMode ? "On" : "Off"}</span></label>
         </div>
@@ -298,15 +299,15 @@
       {#if app.devMode}<Developer />{/if}
       <SystemStats {info} />
       <div class="card danger-zone">
-        <h3>Uninstall</h3>
-        <p class="muted small">Removes tinkerglass from the goggles and brings back their normal menu. Settings and pictures stay unless you remove them too.</p>
+        <h3>{t("ov_uninstall_title")}</h3>
+        <p class="muted small">{t("ov_uninstall_desc")}</p>
         {#if !confirmRemove}
-          <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={!!app.busy}><Icon name="trash" size={18} /> Uninstall…</button></div>
+          <div><button class="danger" onclick={() => (confirmRemove = true)} disabled={!!app.busy}><Icon name="trash" size={18} /> {t("ov_uninstall_btn")}</button></div>
         {:else}
           <div class="row">
-            <button class="danger" onclick={() => app.remove(false)} disabled={!!app.busy}>Uninstall, keep settings</button>
-            <button class="danger" onclick={() => app.remove(true)} disabled={!!app.busy}>Uninstall and remove settings</button>
-            <button class="ghost" onclick={() => (confirmRemove = false)}>Cancel</button>
+            <button class="danger" onclick={() => app.remove(false)} disabled={!!app.busy}>{t("ov_uninstall_keep")}</button>
+            <button class="danger" onclick={() => app.remove(true)} disabled={!!app.busy}>{t("ov_uninstall_purge")}</button>
+            <button class="ghost" onclick={() => (confirmRemove = false)}>{t("inst_btn_cancel")}</button>
           </div>
         {/if}
       </div>
