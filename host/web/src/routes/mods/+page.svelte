@@ -7,7 +7,7 @@
   import ModCatalog from "#web/components/ModCatalog.svelte";
   import { t } from "#web/i18n.svelte.ts";
   import { modIcon } from "#web/mod-icons.ts";
-  import { BUNDLES } from "#web/site.ts";
+  import { BUNDLES, HAS_RAVEN_ZIP } from "#web/site.ts";
 
   let loading = $state(true);
   let loadError = $state("");
@@ -109,7 +109,9 @@
       {#if n3Bundle}
         <a class="btn" href={assetUrl(n3Bundle)} download="g3-fusion-zv300.zip"><Icon name="download" size={16} /> {t("mods_dl_n3")}</a>
       {/if}
-      <a class="btn" href={assetUrl("downloads/raven-g3-standalone.zip")} download="raven-g3-standalone.zip"><Icon name="download" size={16} /> {t("mods_dl_raven")}</a>
+      {#if HAS_RAVEN_ZIP}
+        <a class="btn" href={assetUrl("downloads/raven-g3-standalone.zip")} download="raven-g3-standalone.zip"><Icon name="download" size={16} /> {t("mods_dl_raven")}</a>
+      {/if}
     </div>
   </div>
 

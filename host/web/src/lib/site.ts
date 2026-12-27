@@ -10,6 +10,7 @@ export const SOURCE_URL: string | undefined = import.meta.env.VITE_TG_REPO || un
 export const PREVIEW_URL: string | undefined = PREVIEW_PR && SOURCE_URL ? `${SOURCE_URL}/pull/${PREVIEW_PR}` : undefined;
 
 export const BUNDLES: Record<string, { path: string; sha256: string }> = JSON.parse(import.meta.env.VITE_TG_BUNDLES || "{}");
+export const HAS_RAVEN_ZIP = import.meta.env.VITE_G3F_HAS_RAVEN_ZIP === "1";
 
 export const SITE_URL = "https://g3fusion.pedritapps.com";
 export const CASA_URL = "https://g3fusion.casa.pedritapps.com";
