@@ -4,6 +4,7 @@
   // The estimate is lib/progress.ts: measured where it can be, "estimating" where it can't.
   import { onDestroy } from "svelte";
   import { app } from "#web/app.svelte.ts";
+  import { t } from "#web/i18n.svelte.ts";
   import { STEPS, estimate, formatRemaining } from "#web/progress.ts";
   import Icon from "./Icon.svelte";
   import ReportButtons from "./ReportButtons.svelte";
@@ -25,8 +26,7 @@
   const R = 52, C = 2 * Math.PI * R;
   let showLog = $state(false);
   /** the write warning sits in the line that is always there: the card keeps its height */
-  const WRITE_WARN = "Do not unplug them or switch them off until this step ends.";
-  const verb = $derived(({ try: "Trying", update: "Updating", downgrade: "Downgrading", install: "Installing", restart: "Restarting", save: "Applying" } as const)[app.op?.kind ?? "install"]);
+  const verb = $derived(({ try: t("work_try"), update: t("work_update"), downgrade: t("work_downgrade"), install: t("work_install"), restart: t("work_restart"), save: t("work_save") } as const)[app.op?.kind ?? "install"]);
 
   // a press on a control this operation disabled (app.nudges): the progress and its time left
   // flash twice
@@ -46,10 +46,10 @@
 {#if tl && est && slim}
   <div class="slim" role="status" bind:this={box}>
     <span class="spin"></span>
-    <strong>Making sure the mods stay up</strong>
-    <span class="time" bind:this={time}>{left ? `about ${left} left` : "estimating…"}</span>
+    <strong>{t("work_slim_title")}</strong>
+    <span class="time" bind:this={time}>{left ? `${t("work_slim_left_pre")} ${left}${t("work_slim_left_post") ? ` ${t("work_slim_left_post")}` : ""}` : t("work_slim_est")}</span>
     <span class="bar-s"><span style="width: {Math.round(fraction * 100)}%"></span></span>
-    <span class="why">The buttons unlock when this is done. If a mod crashes before then, {app.op?.kind === "update" || app.op?.kind === "downgrade" ? "the previous version comes back by itself" : "the goggles go back to their normal menu"}.</span>
+    <span class="why">{app.op?.kind === "update" || app.op?.kind === "downgrade" ? t("work_slim_why_upd") : t("work_slim_why_new")}</span>
   </div>
 {:else if tl && est}
   <div class="working card" class:compact aria-busy="true" bind:this={card}>
@@ -61,24 +61,22 @@
       </svg>
       <div class="center">
         <span class="pct">{Math.round(fraction * 100)}<small>%</small></span>
-        <span class="left">{left ? `about ${left} left` : "estimating…"}</span>
+        <span class="left">{left ? `${t("work_slim_left_pre")} ${left}${t("work_slim_left_post") ? ` ${t("work_slim_left_post")}` : ""}` : t("work_slim_est")}</span>
       </div>
     </div>
 
     <div class="side">
       <div class="stack tight">
         <span class="eyebrow">{verb}</span>
-        <h2>{app.op?.title ?? app.busy ?? "Working"}…</h2>
+        <h2>{app.op?.title ?? app.busy ?? verb}…</h2>
         {#if !compact}
-          <!-- the one dangerous write, in the line the caution always has: nothing appears to
-               push the steps down (the compact card has no such line, so it gets a note) -->
           <p class="small caution" class:warn={est.writing} role={est.writing ? "status" : undefined}>
-            {#if est.writing}<strong>Writing to the goggles now.</strong> {WRITE_WARN}{:else}<span class="muted">Keep the goggles plugged in. Their screen goes dark for a moment while the menu restarts.</span>{/if}
+            {#if est.writing}<strong>{t("work_writing_bold")}</strong> {t("work_writing_warn")}{:else}<span class="muted">{t("work_keep_plugged")}</span>{/if}
           </p>
         {/if}
       </div>
       {#if est.writing && compact}
-        <p class="note warn small" role="status"><strong>Writing to the goggles now.</strong> {WRITE_WARN}</p>
+        <p class="note warn small" role="status"><strong>{t("work_writing_bold")}</strong> {t("work_writing_warn")}</p>
       {/if}
       {#if est.slow}
         <p class="note small" role="status">{est.slow}. It goes on by itself; the details below say what the goggles do.</p>
@@ -107,7 +105,7 @@
       </ol>
       {#if !compact}
         <div class="row">
-          <button class="link small" onclick={() => (showLog = !showLog)} aria-expanded={showLog}>{showLog ? "Hide" : "Show"} details</button>
+          <button class="link small" onclick={() => (showLog = !showLog)} aria-expanded={showLog}>{showLog ? t("work_hide_details") : t("work_show_details")}</button>
           <ReportButtons />
         </div>
         {#if showLog}<pre class="log">{app.lines.slice(-30).join("\n")}</pre>{/if}

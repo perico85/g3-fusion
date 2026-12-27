@@ -44,8 +44,7 @@
   {/if}
 
   {#if app.needClick}
-    <p>The goggles restarted their USB connection in a new mode. {mobile ? "Tap" : "Click"} below and choose them in the list once more
-      (they may show up under a different name).</p>
+    <p>{mobile ? t("conn_need_click_mob") : t("conn_need_click_pc")}</p>
   {:else if connecting}
     <ol class="stages" aria-live="polite">
       {#each stages as [key, label], i (key)}
@@ -79,15 +78,13 @@
       {#if !mobile && app.claimError === null}
         <details>
           <summary>{t("conn_win_summary")}</summary>
-          <p class="small">Install the WinUSB driver once: open <a href="https://zadig.akeo.ie">Zadig</a>, Options → List All Devices, choose
-            <b>BULK Interface (Interface 4)</b> (USB ID 2CA3 0020 04), WinUSB, Install or Replace Driver. Only interface 4 is needed.
-            Then replug the goggles and reload this page.</p>
-          <p class="small">Still missing after Connect? Close other programs that use the goggles, e.g. a running <code>adb</code>
-            (<code>adb kill-server</code>): on Windows only one program can use them at a time.</p>
+          <p class="small">{t("conn_win_zadig_1")} <a href="https://zadig.akeo.ie" target="_blank" rel="noopener">Zadig</a>, {t("conn_win_zadig_2")}
+            <b>BULK Interface (Interface 4)</b> {t("conn_win_zadig_3")}</p>
+          <p class="small">{t("conn_win_other")} <code>adb kill-server</code>{t("conn_win_other_end")}</p>
         </details>
         <details>
           <summary>{t("conn_linux_summary")}</summary>
-          <p class="small">Run these two commands, then replug the goggles:</p>
+          <p class="small">{t("conn_linux_intro")}</p>
           <pre class="cmd">echo 'SUBSYSTEM=="usb", ATTR&#123;idVendor&#125;=="2ca3", MODE="0660", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/51-dji-goggles.rules
 sudo udevadm control --reload</pre>
         </details>
@@ -102,7 +99,7 @@ sudo udevadm control --reload</pre>
   {/if}
 
   {#if app.lines.length && (app.needClick || app.error)}
-    <details><summary>Details</summary><pre class="log">{app.lines.join("\n")}</pre></details>
+    <details><summary>{t("conn_details")}</summary><pre class="log">{app.lines.join("\n")}</pre></details>
   {/if}
 </div>
 

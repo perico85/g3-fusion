@@ -132,7 +132,7 @@
   </div>
 
   {#if app.lines.length}
-    <details class="small"><summary>Connection details</summary><pre class="log">{app.lines.join("\n")}</pre></details>
+    <details class="small"><summary>{t("conn_details")}</summary><pre class="log">{app.lines.join("\n")}</pre></details>
   {/if}
 </div>
 {/if}

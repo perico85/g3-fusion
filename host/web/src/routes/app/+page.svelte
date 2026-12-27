@@ -90,7 +90,7 @@
       <p class="muted">{t("usb_alt_text")}</p>
 
       <h2>{t("usb_cli_h2")}</h2>
-      <p class="muted">You can also install from <a href={REPO_URL}>GitHub</a> with Node.js 24+ and <code>adb</code>:</p>
+      <p class="muted">{t("usb_cli_desc")} (<a href={REPO_URL}>GitHub</a>)</p>
       <pre class="cmd">git clone {REPO_URL}.git
 cd g3-fusion
 ./build-and-try-g3.sh build

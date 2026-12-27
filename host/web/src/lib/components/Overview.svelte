@@ -101,13 +101,11 @@
         <div class="stack tight">
           <h2>{titles[phase]}</h2>
           <p class="muted">
-            {#if phase === "lost"}The page lost its connection to the goggles (the cable, the USB port,
-            or another program took them over). This page picks them up again by itself once
-            they are back. If the goggles were switched off and on, click Reconnect.
-            {:else if phase === "running"}Find them in the goggles' menu{s?.ram ? " until the goggles restart (this is a try)" : app.bootState === "on" ? ", now and after every power-on" : " until you switch the goggles off"}.
-            {:else if phase === "starting"}The goggles' menu is restarting with the mods.
-            {:else if phase === "paused"}Start at power-on is set to never (<code>tg boot never</code>): no mods start, here or at power-on.
-            {:else}The goggles show their normal menu. Start the mods to use them.{/if}
+            {#if phase === "lost"}{t("ov_desc_lost")}
+            {:else if phase === "running"}{s?.ram ? t("ov_desc_running_ram") : app.bootState === "on" ? t("ov_desc_running_boot") : t("ov_desc_running_once")}
+            {:else if phase === "starting"}{t("ov_desc_starting")}
+            {:else if phase === "paused"}{t("ov_desc_paused")}
+            {:else}{t("ov_desc_stopped")}{/if}
           </p>
         </div>
       </div>

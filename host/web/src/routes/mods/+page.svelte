@@ -62,7 +62,7 @@
     <div class="note bad" role="alert">
       <Icon name="alert" />
       <span>{loadError}</span>
-      <div><button onclick={loadBundled}>Retry</button></div>
+      <div><button onclick={loadBundled}>{t("mods_retry")}</button></div>
     </div>
   {:else if loading && !bundledMods.length}
     <p class="muted">{t("mods_loading")}</p>

@@ -7,17 +7,17 @@
 
   let headset = $state<"g3" | "n3">("g3");
 
-  type ModSpec = { icon: IconName; name: string; tag: string; desc: string; g3: boolean; n3: boolean };
-  const MODS: ModSpec[] = [
-    { icon: "radio", name: "Analog FPV · Fusion Pro", tag: "5.8 GHz 4-ANT", desc: "M2M4 + phase-aligned CP 4-antenna combiner, fractional media0_pll panel lock (zero blinks), peak-memory fastgain.", g3: true, n3: false },
-    { icon: "radio", name: "Raven Analog · QuadFusion", tag: "5.8 GHz ALT", desc: "Alternative QuadFusion RX with phase-impulse FM declicker, 5-tap pre-discriminator IQ LPF, fsqrt SmartColor & 2.4 GHz GFSK silencer.", g3: true, n3: false },
-    { icon: "monitor", name: "PC Display + Head Tracking", tag: "1080p · 100 Hz", desc: "Turn your goggles into a crisp OLED desktop monitor over USB-C with 100 Hz IMU head tracking in browser or eyepiece-pc.", g3: true, n3: false },
-    { icon: "sparkle", name: "UI Themes (8 OLED Palettes)", tag: "LIVE · G3 + N3", desc: "Fusion Emerald, Raven Crimson, Cyberpunk Neon, Tactical Amber, Pure Black, Arctic Blue & Retro 95 beveled UI with live swatch panel.", g3: true, n3: true },
-    { icon: "image", name: "10 OLED Wallpapers + Custom", tag: "1920×1080 · G3 + N3", desc: "10 dark hardware-JPEG wallpapers (Fusion, Cockpit HUD, Carbon, Cyber, Crimson, Stealth, Aurora, Stars, Contours) or upload any image.", g3: true, n3: true },
-    { icon: "bolt", name: "Boot Chimes & 9 Sound Packs", tag: "PIEZO · LIVE", desc: "5 asynchronous startup melodies (Fusion rise, Raven pulse, Retro power-up, Cockpit ready, Soft chime), 9 click sets & 10–200% volume.", g3: true, n3: false },
-    { icon: "cast", name: "Screen Cast + Wi-Fi Network", tag: "USB / WI-FI", desc: "Stream goggles video (OSD or clean feed) to PC/browser over USB or 2.4/5 GHz hotspot.", g3: true, n3: false },
-    { icon: "type", name: "HD OSD Fonts & Aircraft List", tag: "BETAFLIGHT / INAV", desc: "Custom HD MSP DisplayPort font packs plus live toggle to hide unused drones in Select Aircraft.", g3: true, n3: false },
-  ];
+  type ModSpec = { icon: IconName; id: string; name: string; tag: string; desc: string; g3: boolean; n3: boolean };
+  const MODS = $derived<ModSpec[]>([
+    { icon: "radio", id: "analog", name: t("mod_analog_name"), tag: "5.8 GHz 4-ANT", desc: t("mod_analog_desc"), g3: true, n3: false },
+    { icon: "radio", id: "raven", name: t("mod_raven_name"), tag: "5.8 GHz ALT", desc: t("mod_raven_desc"), g3: true, n3: false },
+    { icon: "monitor", id: "pc", name: t("mod_pc_name"), tag: "1080p · 100 Hz", desc: t("mod_pc_desc"), g3: true, n3: false },
+    { icon: "sparkle", id: "themes", name: t("mod_themes_name"), tag: "LIVE · G3 + N3", desc: t("mod_themes_desc"), g3: true, n3: true },
+    { icon: "image", id: "bg", name: t("mod_bg_name"), tag: "1920×1080 · G3 + N3", desc: t("mod_bg_desc"), g3: true, n3: true },
+    { icon: "bolt", id: "sounds", name: t("mod_sounds_name"), tag: "PIEZO · LIVE", desc: t("mod_sounds_desc"), g3: true, n3: false },
+    { icon: "cast", id: "cast", name: t("mod_cast_name"), tag: "USB / WI-FI", desc: t("mod_cast_desc"), g3: true, n3: false },
+    { icon: "type", id: "osd", name: t("mod_osd_name"), tag: "BETAFLIGHT / INAV", desc: t("mod_osd_desc"), g3: true, n3: false },
+  ]);
 
   const visibleMods = $derived(MODS.filter((m) => (headset === "g3" ? m.g3 : m.n3)));
 
@@ -90,7 +90,7 @@
   </div>
 
   <div class="mod-matrix">
-    {#each visibleMods as m (m.name)}
+    {#each visibleMods as m (m.id)}
       <article class="card mod-tile">
         <div class="mod-tile-head">
           <span class="ico"><Icon name={m.icon} size={20} /></span>
