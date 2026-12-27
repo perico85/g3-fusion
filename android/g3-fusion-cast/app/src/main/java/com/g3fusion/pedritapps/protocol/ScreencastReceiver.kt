@@ -1,5 +1,6 @@
 package com.g3fusion.pedritapps.protocol
 
+import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaFormat
 import android.util.Log
@@ -31,10 +32,11 @@ class ScreencastReceiver(
     private var worker: Thread? = null
     @Volatile private var socket: Socket? = null
 
-    fun start(host: String, port: Int, surface: Surface) {
+    fun start(context: Context, host: String, port: Int, surface: Surface) {
         stop()
         running.set(true)
-        worker = Thread({ runLoop(host, port, surface) }, "g3-screencast-rx").apply { start() }
+        val appCtx = context.applicationContext
+        worker = Thread({ runLoop(appCtx, host, port, surface) }, "g3-screencast-rx").apply { start() }
     }
 
     fun stop() {
@@ -45,16 +47,16 @@ class ScreencastReceiver(
         worker = null
     }
 
-    private fun runLoop(host: String, port: Int, surface: Surface) {
+    private fun runLoop(context: Context, host: String, port: Int, surface: Surface) {
         var codec: MediaCodec? = null
         var s: Socket? = null
         try {
             onState(false, "Conectando a Screen Cast ($host:$port)...", "", 0)
-            s = Socket()
+            s = WifiNetworkBinder.createTcpSocket(context)
             socket = s
             s.tcpNoDelay = true
             s.soTimeout = 5000
-            s.connect(InetSocketAddress(host, port), 3500)
+            s.connect(InetSocketAddress(host, port), 4000)
 
             val out = DataOutputStream(s.getOutputStream())
             val inp = DataInputStream(s.getInputStream())

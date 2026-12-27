@@ -173,21 +173,18 @@ fun CastScreen(
                             text = when {
                                 telemetry.connected -> "Transmitiendo a DJI Goggles 3"
                                 device.reachable -> "DJI Goggles 3 lista · ${device.host}"
-                                searching -> "Buscando Goggles 3 en Wi-Fi 5 GHz..."
-                                else -> "Conéctate al Wi-Fi de tus Goggles 3"
+                                searching -> "Buscando Goggles 3 en Wi-Fi..."
+                                else -> device.label
                             },
                             color = G3Ink,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                         )
                         Text(
-                            text = if (device.reachable) {
-                                "${device.label} · Puerto ${device.streamPort}"
-                            } else {
-                                "En Goggles 3: activa Network (5G) y abre PC Display"
-                            },
-                            color = G3Muted,
+                            text = device.diagnosticHint,
+                            color = if (device.pcDisplayMissing) G3Amber else G3Muted,
                             fontSize = 12.sp,
+                            lineHeight = 16.sp,
                         )
                     }
                 }

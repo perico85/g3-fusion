@@ -29,10 +29,8 @@ object G3Discovery {
     }
 
     /**
-     * Discovers Goggles 3 running `pcdisplay_bridge -p 4175 -A` via:
-     * 1) UDP broadcast "G3CAST?" to port 4176 across all Wi-Fi subnets + 192.168.4.1
-     * 2) Direct TCP connect probe to 192.168.4.1:4175 (default Network mod hotspot)
-     * 3) Localhost 127.0.0.1:4175 (if forwarded over USB ADB)
+     * Discovers Goggles 3 running `pcdisplay_bridge -p 4175 -A` explicitly bound to Android's
+     * TRANSPORT_WIFI network (even when the hotspot has NO internet / NO gateway!).
      */
     suspend fun discoverGoggles(
         context: Context,
@@ -40,36 +38,52 @@ object G3Discovery {
         preferredPort: Int = DEFAULT_STREAM_PORT,
     ): GogglesDevice = withContext(Dispatchers.IO) {
         val usbAttached = isDjiUsbAttached(context)
+        val wifi = WifiNetworkBinder.getSnapshot(context)
+        val localIp = wifi.localIp
+        Log.i(TAG, "Discovery start: wifiConnected=${wifi.connected} localIp=$localIp guessedAp=${wifi.guessedApIp}")
 
-        // 1. UDP broadcast discovery (G3CAST?)
-        udpDiscoverPcDisplay()?.let { return@withContext it.copy(viaUsb = usbAttached) }
+        // Build candidate hosts prioritized by the active Wi-Fi link
+        val candidates = linkedSetOf<String>()
+        if (localIp != null && localIp.startsWith("192.168.4.")) {
+            candidates.add(DEFAULT_HOST)
+        }
+        wifi.guessedApIp?.let { candidates.add(it) }
+        if (preferredHost.isNotBlank() && preferredHost != "127.0.0.1") {
+            candidates.add(preferredHost)
+        }
+        candidates.add(DEFAULT_HOST)
 
-        // 2. Direct probe on preferred host (default 192.168.4.1)
-        if (probeTcp(preferredHost, preferredPort, 550)) {
-            return@withContext GogglesDevice(
-                host = preferredHost,
-                streamPort = preferredPort,
-                httpPort = DEFAULT_HTTP_PORT,
-                label = "DJI Goggles 3 (Wi-Fi 5G)",
-                viaUsb = usbAttached,
-                reachable = true,
-            )
+        // 1. UDP discovery bound explicitly to Wi-Fi network + MulticastLock
+        if (wifi.connected) {
+            udpDiscoverPcDisplay(context, wifi, candidates)?.let { found ->
+                return@withContext found.copy(
+                    viaUsb = usbAttached,
+                    wifiIp = localIp,
+                    diagnosticHint = "Wi-Fi vinculado ($localIp) · PC Display activo en :${found.streamPort}",
+                    pcDisplayMissing = false,
+                )
+            }
+
+            // 2. Direct TCP probe on Wi-Fi bound socket (works even if AP filters UDP broadcast)
+            for (host in candidates) {
+                if (probeTcp(context, host, preferredPort, 750)) {
+                    return@withContext GogglesDevice(
+                        host = host,
+                        streamPort = preferredPort,
+                        httpPort = DEFAULT_HTTP_PORT,
+                        label = "DJI Goggles 3 (Wi-Fi 5G)",
+                        viaUsb = usbAttached,
+                        reachable = true,
+                        wifiIp = localIp,
+                        diagnosticHint = "Wi-Fi vinculado (${localIp ?: "OK"}) · PC Display activo en $host:$preferredPort",
+                        pcDisplayMissing = false,
+                    )
+                }
+            }
         }
 
-        // 3. Fallback default hotspot IP if user had another IP typed
-        if (preferredHost != DEFAULT_HOST && probeTcp(DEFAULT_HOST, DEFAULT_STREAM_PORT, 450)) {
-            return@withContext GogglesDevice(
-                host = DEFAULT_HOST,
-                streamPort = DEFAULT_STREAM_PORT,
-                httpPort = DEFAULT_HTTP_PORT,
-                label = "DJI Goggles 3 (Hotspot)",
-                viaUsb = usbAttached,
-                reachable = true,
-            )
-        }
-
-        // 4. Localhost (USB ADB forward)
-        if (probeTcp("127.0.0.1", preferredPort, 250)) {
+        // 3. Localhost (USB ADB forward)
+        if (probeTcpLocal("127.0.0.1", preferredPort, 250)) {
             return@withContext GogglesDevice(
                 host = "127.0.0.1",
                 streamPort = preferredPort,
@@ -77,36 +91,78 @@ object G3Discovery {
                 label = "DJI Goggles 3 (USB-C)",
                 viaUsb = true,
                 reachable = true,
+                wifiIp = localIp,
+                diagnosticHint = "Conectado por túnel USB-C local",
+                pcDisplayMissing = false,
+            )
+        }
+
+        // 4. Smart diagnosis so the user knows IMMEDIATELY what step is missing!
+        val (label, hint, missingPcDisplay) = when {
+            !wifi.connected -> Triple(
+                "Sin Wi-Fi conectado",
+                "Pulsa «Wi-Fi» y conéctate al hotspot «tinkerglass» de tus Goggles 3 (clave por defecto: tinkerglass).",
+                false,
+            )
+            localIp != null && localIp.startsWith("192.168.4.") -> Triple(
+                "Wi-Fi Goggles 3 conectado ($localIp)",
+                "¡Ya estás en el Wi-Fi de las gafas! Ahora abre «PC Display & Wireless Cast» en las Goggles 3 (en G3 Boot Launcher o More → G3 Fusion → Mods) y pulsa Buscar.",
+                true,
+            )
+            localIp != null && localIp.startsWith("192.168.2.") -> Triple(
+                "Estás en el Wi-Fi original de DJI ($localIp)",
+                "Apaga el Wi-Fi oficial de DJI en las gafas y activa More → G3 Fusion → Mods → Network (red «tinkerglass» 5 GHz) + abre PC Display.",
+                false,
+            )
+            else -> Triple(
+                "Wi-Fi activo (${localIp ?: "sin IP"})",
+                "No responde PC Display en esta red. Conéctate al hotspot «tinkerglass» de las Goggles 3 (o si las gafas están en tu router, escribe su IP en Conexión manual) y abre PC Display.",
+                false,
             )
         }
 
         GogglesDevice(
-            host = preferredHost.ifBlank { DEFAULT_HOST },
+            host = if (localIp?.startsWith("192.168.4.") == true) DEFAULT_HOST else preferredHost.ifBlank { DEFAULT_HOST },
             streamPort = preferredPort,
             httpPort = DEFAULT_HTTP_PORT,
-            label = if (usbAttached) "Goggles 3 en USB (activa Wi-Fi 5G)" else "Buscando DJI Goggles 3...",
+            label = label,
             viaUsb = usbAttached,
             reachable = false,
+            wifiIp = localIp,
+            diagnosticHint = hint,
+            pcDisplayMissing = missingPcDisplay,
         )
     }
 
-    private fun udpDiscoverPcDisplay(): GogglesDevice? {
+    private fun udpDiscoverPcDisplay(
+        context: Context,
+        wifi: WifiLinkSnapshot,
+        candidates: Set<String>,
+    ): GogglesDevice? {
         var sock: DatagramSocket? = null
+        val lock = WifiNetworkBinder.acquireMulticastLock(context)
         return try {
-            sock = DatagramSocket().apply {
+            sock = WifiNetworkBinder.createBoundUdpSocket(context).apply {
                 broadcast = true
-                soTimeout = 700
+                soTimeout = 900
             }
             val query = "G3CAST?".toByteArray(Charsets.US_ASCII)
-            val targets = collectBroadcastAddresses() + listOf(
-                InetAddress.getByName("255.255.255.255"),
-                InetAddress.getByName(DEFAULT_HOST),
-            )
-            for (addr in targets.distinct()) {
-                runCatching {
-                    sock.send(DatagramPacket(query, query.size, addr, DEFAULT_UDP_DISCOVERY_PORT))
+            val targets = linkedSetOf<InetAddress>()
+            for (h in candidates) runCatching { targets.add(InetAddress.getByName(h)) }
+            wifi.broadcastIp?.let { b -> runCatching { targets.add(InetAddress.getByName(b)) } }
+            collectBroadcastAddresses().forEach { targets.add(it) }
+            runCatching { targets.add(InetAddress.getByName("255.255.255.255")) }
+
+            // Send twice spaced 120 ms apart so a single lost Wi-Fi beacon never misses discovery
+            repeat(2) { attempt ->
+                for (addr in targets) {
+                    runCatching {
+                        sock.send(DatagramPacket(query, query.size, addr, DEFAULT_UDP_DISCOVERY_PORT))
+                    }
                 }
+                if (attempt == 0) Thread.sleep(100)
             }
+
             val buf = ByteArray(128)
             val pkt = DatagramPacket(buf, buf.size)
             sock.receive(pkt)
@@ -132,53 +188,76 @@ object G3Discovery {
             null
         } finally {
             runCatching { sock?.close() }
+            runCatching { if (lock?.isHeld == true) lock.release() }
         }
     }
 
     /**
-     * Discovers `screencast_bridge` over Wi-Fi using its native UDP discovery protocol
+     * Discovers `screencast_bridge` over Wi-Fi bound explicitly to TRANSPORT_WIFI
      * ("TGD?" -> "TGD! <ip> <port>" on port 47801).
      */
-    suspend fun discoverScreencast(fallbackHost: String = DEFAULT_HOST): Pair<String, Int>? =
-        withContext(Dispatchers.IO) {
-            var sock: DatagramSocket? = null
-            try {
-                sock = DatagramSocket().apply {
-                    broadcast = true
-                    soTimeout = 900
-                }
-                val query = "TGD?".toByteArray(Charsets.US_ASCII)
-                val targets = collectBroadcastAddresses() + listOf(
-                    InetAddress.getByName("255.255.255.255"),
-                    InetAddress.getByName(fallbackHost.ifBlank { DEFAULT_HOST }),
-                )
-                for (addr in targets.distinct()) {
-                    runCatching {
-                        sock.send(DatagramPacket(query, query.size, addr, SCREENCAST_UDP_PORT))
-                    }
-                }
-                val buf = ByteArray(128)
-                val pkt = DatagramPacket(buf, buf.size)
-                sock.receive(pkt)
-                val line = String(pkt.data, 0, pkt.length, Charsets.US_ASCII).trim()
-                if (line.startsWith("TGD!")) {
-                    val parts = line.split(" ")
-                    val ip = parts.getOrNull(1) ?: pkt.address.hostAddress ?: fallbackHost
-                    val port = parts.getOrNull(2)?.toIntOrNull() ?: SCREENCAST_TCP_PORT
-                    return@withContext ip to port
-                }
-            } catch (_: Exception) {
-                // fallback to direct TCP probe below
-            } finally {
-                runCatching { sock?.close() }
+    suspend fun discoverScreencast(
+        context: Context,
+        fallbackHost: String = DEFAULT_HOST,
+    ): Pair<String, Int>? = withContext(Dispatchers.IO) {
+        val wifi = WifiNetworkBinder.getSnapshot(context)
+        var sock: DatagramSocket? = null
+        val lock = WifiNetworkBinder.acquireMulticastLock(context)
+        try {
+            sock = WifiNetworkBinder.createBoundUdpSocket(context).apply {
+                broadcast = true
+                soTimeout = 1000
             }
-            if (probeTcp(fallbackHost.ifBlank { DEFAULT_HOST }, SCREENCAST_TCP_PORT, 500)) {
-                return@withContext fallbackHost.ifBlank { DEFAULT_HOST } to SCREENCAST_TCP_PORT
-            }
-            null
-        }
+            val query = "TGD?".toByteArray(Charsets.US_ASCII)
+            val targets = linkedSetOf<InetAddress>()
+            runCatching { targets.add(InetAddress.getByName(fallbackHost.ifBlank { DEFAULT_HOST })) }
+            wifi.guessedApIp?.let { runCatching { targets.add(InetAddress.getByName(it)) } }
+            wifi.broadcastIp?.let { runCatching { targets.add(InetAddress.getByName(it)) } }
+            collectBroadcastAddresses().forEach { targets.add(it) }
+            runCatching { targets.add(InetAddress.getByName("255.255.255.255")) }
 
-    private fun probeTcp(host: String, port: Int, timeoutMs: Int): Boolean {
+            for (addr in targets) {
+                runCatching {
+                    sock.send(DatagramPacket(query, query.size, addr, SCREENCAST_UDP_PORT))
+                }
+            }
+            val buf = ByteArray(128)
+            val pkt = DatagramPacket(buf, buf.size)
+            sock.receive(pkt)
+            val line = String(pkt.data, 0, pkt.length, Charsets.US_ASCII).trim()
+            if (line.startsWith("TGD!")) {
+                val parts = line.split(" ")
+                val ip = parts.getOrNull(1) ?: pkt.address.hostAddress ?: fallbackHost
+                val port = parts.getOrNull(2)?.toIntOrNull() ?: SCREENCAST_TCP_PORT
+                return@withContext ip to port
+            }
+        } catch (_: Exception) {
+            // fallback to direct TCP probe below
+        } finally {
+            runCatching { sock?.close() }
+            runCatching { if (lock?.isHeld == true) lock.release() }
+        }
+        val target = fallbackHost.ifBlank { DEFAULT_HOST }
+        if (probeTcp(context, target, SCREENCAST_TCP_PORT, 600)) {
+            return@withContext target to SCREENCAST_TCP_PORT
+        }
+        null
+    }
+
+    private fun probeTcp(context: Context, host: String, port: Int, timeoutMs: Int): Boolean {
+        var s: Socket? = null
+        return try {
+            s = WifiNetworkBinder.createTcpSocket(context)
+            s.connect(InetSocketAddress(host, port), timeoutMs)
+            true
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { s?.close() }
+        }
+    }
+
+    private fun probeTcpLocal(host: String, port: Int, timeoutMs: Int): Boolean {
         var s: Socket? = null
         return try {
             s = Socket()

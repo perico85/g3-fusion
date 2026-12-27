@@ -106,8 +106,8 @@ fun FpvFieldScreen(device: GogglesDevice) {
         scope.launch {
             loadingDvr = true
             dvrStatus = null
-            DvrCompanionClient.fetchInfo(device.host, device.httpPort).onSuccess { gogglesInfo = it }
-            DvrCompanionClient.fetchClips(device.host, device.httpPort)
+            DvrCompanionClient.fetchInfo(context, device.host, device.httpPort).onSuccess { gogglesInfo = it }
+            DvrCompanionClient.fetchClips(context, device.host, device.httpPort)
                 .onSuccess { list ->
                     clips = list
                     if (list.isEmpty()) dvrStatus = "No se encontraron vídeos en la microSD todavía."
@@ -203,9 +203,9 @@ fun FpvFieldScreen(device: GogglesDevice) {
                             watching = true
                             castStatus = "Buscando Screen Cast en Wi-Fi..."
                             scope.launch {
-                                val target = G3Discovery.discoverScreencast(device.host)
+                                val target = G3Discovery.discoverScreencast(context, device.host)
                                     ?: (device.host to G3Discovery.SCREENCAST_TCP_PORT)
-                                receiver.start(target.first, target.second, s)
+                                receiver.start(context, target.first, target.second, s)
                             }
                         }
                     },

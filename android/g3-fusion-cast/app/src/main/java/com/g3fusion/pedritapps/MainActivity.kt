@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +45,7 @@ import com.g3fusion.pedritapps.model.CastConfig
 import com.g3fusion.pedritapps.model.GogglesDevice
 import com.g3fusion.pedritapps.model.PermissionChecklist
 import com.g3fusion.pedritapps.protocol.G3Discovery
+import com.g3fusion.pedritapps.protocol.WifiNetworkBinder
 import com.g3fusion.pedritapps.ui.components.SplashOverlay
 import com.g3fusion.pedritapps.ui.screens.CastScreen
 import com.g3fusion.pedritapps.ui.screens.FpvFieldScreen
@@ -214,6 +216,16 @@ private fun G3FusionCastRoot(
 
     LaunchedEffect(Unit) {
         scanNow()
+    }
+
+    DisposableEffect(Unit) {
+        val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+        WifiNetworkBinder.startWatching(context) {
+            mainHandler.post { scanNow() }
+        }
+        onDispose {
+            WifiNetworkBinder.stopWatching(context)
+        }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(G3Obsidian)) {

@@ -18,10 +18,10 @@ import java.net.URL
  * to read live battery/CPU/SD telemetry and save microSD DVR clips straight into Android Gallery.
  */
 object DvrCompanionClient {
-    suspend fun fetchInfo(host: String, httpPort: Int = 4178): Result<GogglesInfo> =
+    suspend fun fetchInfo(context: Context, host: String, httpPort: Int = 4178): Result<GogglesInfo> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val body = httpGetText("http://$host:$httpPort/api/info")
+                val body = httpGetText(context, "http://$host:$httpPort/api/info")
                 val j = JSONObject(body)
                 GogglesInfo(
                     model = j.optString("model", "DJI Goggles 3"),
@@ -33,10 +33,10 @@ object DvrCompanionClient {
             }
         }
 
-    suspend fun fetchClips(host: String, httpPort: Int = 4178): Result<List<DvrClip>> =
+    suspend fun fetchClips(context: Context, host: String, httpPort: Int = 4178): Result<List<DvrClip>> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val body = httpGetText("http://$host:$httpPort/api/dvr")
+                val body = httpGetText(context, "http://$host:$httpPort/api/dvr")
                 val arr = JSONObject(body).optJSONArray("clips") ?: return@runCatching emptyList()
                 buildList {
                     for (i in 0 until arr.length()) {
@@ -62,7 +62,10 @@ object DvrCompanionClient {
         onProgress: (Float) -> Unit,
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            val conn = (URL("http://$host:$httpPort/api/dvr/${clip.id}").openConnection() as HttpURLConnection).apply {
+            val conn = WifiNetworkBinder.openHttpConnection(
+                context,
+                URL("http://$host:$httpPort/api/dvr/${clip.id}"),
+            ).apply {
                 connectTimeout = 5000
                 readTimeout = 30_000
                 requestMethod = "GET"
@@ -108,8 +111,8 @@ object DvrCompanionClient {
         }
     }
 
-    private fun httpGetText(urlStr: String): String {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+    private fun httpGetText(context: Context, urlStr: String): String {
+        val conn = WifiNetworkBinder.openHttpConnection(context, URL(urlStr)).apply {
             connectTimeout = 2500
             readTimeout = 3500
             requestMethod = "GET"

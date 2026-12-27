@@ -29,6 +29,7 @@ import com.g3fusion.pedritapps.model.CastConfig
 import com.g3fusion.pedritapps.model.CastLayout
 import com.g3fusion.pedritapps.model.CastTelemetry
 import com.g3fusion.pedritapps.protocol.EyepieceProtocol
+import com.g3fusion.pedritapps.protocol.WifiNetworkBinder
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -278,12 +279,12 @@ class ScreenCastService : Service() {
     }
 
     private fun connectAndRun(projection: MediaProjection, cfg: CastConfig) {
-        // 1. Open low-latency TCP socket to pcdisplay_bridge (-p 4175 -A)
-        val s = Socket()
+        // 1. Open low-latency TCP socket explicitly bound to Wi-Fi (bypasses Android 4G/5G cellular routing!)
+        val s = if (cfg.host == "127.0.0.1") Socket() else WifiNetworkBinder.createTcpSocket(this)
         socket = s
         s.tcpNoDelay = true
         s.sendBufferSize = 1 shl 20
-        s.connect(InetSocketAddress(cfg.host, cfg.port), 4000)
+        s.connect(InetSocketAddress(cfg.host, cfg.port), 4500)
         val out = s.getOutputStream()
         txOut = out
 
@@ -577,6 +578,7 @@ class ScreenCastService : Service() {
             socket = null
             txOut = null
         }
+        WifiNetworkBinder.unbindProcess(this)
         encoderThread?.interrupt()
         senderThread?.interrupt()
         readerThread?.interrupt()

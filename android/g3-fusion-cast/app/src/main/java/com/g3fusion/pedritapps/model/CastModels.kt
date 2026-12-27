@@ -25,6 +25,9 @@ data class GogglesDevice(
     val label: String = "DJI Goggles 3",
     val viaUsb: Boolean = false,
     val reachable: Boolean = false,
+    val wifiIp: String? = null,
+    val diagnosticHint: String = "En Goggles 3: activa Network (5G) y abre PC Display",
+    val pcDisplayMissing: Boolean = false,
 )
 
 data class CastTelemetry(
