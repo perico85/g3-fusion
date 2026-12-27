@@ -1,152 +1,134 @@
-<div align="center">
+# G3 Fusion — Unified Mod Suite & Web Installer for DJI Goggles 3 & N3
 
-<a href="https://tinkerglass.org">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-    <img alt="tinkerglass" src="docs/images/logo-light.svg" width="400">
-  </picture>
-</a>
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL%20v3-blue.svg)](LICENSE)
+[![Live Web Installer](https://img.shields.io/badge/Web%20Installer-g3fusion.pedritapps.com-0a7266.svg)](https://g3fusion.pedritapps.com)
 
-### Mods for the DJI Goggles 3, installed from the browser
+**G3 Fusion** is a unified, open-source mod distribution and browser-based WebUSB installer for **DJI Goggles 3** (`zv902`, firmware `01.00.1600`) and **DJI Goggles N3** (`zv300`, firmware `01.00.0900`).
 
-[![Latest release](https://img.shields.io/github/v/release/tinkerglass-org/tinkerglass?color=0a7266&label=release)](https://github.com/tinkerglass-org/tinkerglass/releases/latest)
-[![CI](https://img.shields.io/github/actions/workflow/status/tinkerglass-org/tinkerglass/ci.yml?branch=main&label=CI)](https://github.com/tinkerglass-org/tinkerglass/actions/workflows/ci.yml)
-[![Firmware](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Ftinkerglass-org%2Ftinkerglass%2Fmain%2Fcontract%2Ffirmware.json&query=%24.latest&color=0b64a0&label=Goggles%203%20firmware)](contract/firmware.json)
-[![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-informational)](LICENSE)
-[![Discord](https://img.shields.io/badge/Discord-join%20us-5865F2?logo=discord&logoColor=white)](https://discord.gg/VDQUHDF6An)
+It brings together the best modular architecture, USB tooling, and native UI apps of [**Tinkerglass**](https://github.com/tinkerglass-org/tinkerglass) with the high-sensitivity 5.8 GHz analog DSP & RF work of [**Raven**](https://github.com/raven-analog/raven) — plus new on-goggle customization mods (**8 live OLED UI themes**, **10 OLED dark wallpapers**, **boot startup chimes & 9 buzzer sound packs**, **PC Display with head tracking**, **Screen Cast**, **HD OSD Fonts**, and a **multilingual EN/ES/DE/FR browser installer**).
 
-**[Website](https://tinkerglass.org)** &nbsp;·&nbsp;
-**[Open the app](https://tinkerglass.org/app/)** &nbsp;·&nbsp;
-**[Discord](https://discord.gg/VDQUHDF6An)** &nbsp;·&nbsp;
-**[Write a mod](docs/mods.md)**
+> **Live Web Installer (no downloads required):** **[https://g3fusion.pedritapps.com](https://g3fusion.pedritapps.com)**
+> *(Direct fallback mirror: [https://g3fusion.casa.pedritapps.com](https://g3fusion.casa.pedritapps.com))*
 
-</div>
+> [!WARNING]
+> **Do NOT update DJI Goggles 3 to firmware `01.00.1700` yet.**
+> G3 Fusion is verified for **DJI Goggles 3 firmware `01.00.1600`** and **DJI Goggles N3 firmware `01.00.0900`** only. Stay on `01.00.1600` and do not update via DJI Fly or DJI Assistant 2.
 
 ---
 
-tinkerglass installs, configures and runs mods on the DJI Goggles 3 over USB, and experimentally on
-the DJI Goggles N3 (firmware `01.00.0900` only). Open the web
-app in Chrome or Edge (desktop or Android), click **Install**, and the mods show up in the
-goggles' own menu. There is nothing to download and no account, the stock system partitions
-are never modified, and one click puts the goggles back the way they were.
+## Supported Hardware & Firmware
 
-> [!WARNING]
-> **Experimental software.** tinkerglass is in early development and is not affiliated with, authorized, or endorsed by DJI. Validated on firmware `01.00.1600`; use at your own risk. See [docs/safety.md](docs/safety.md) for hardware validation status.
+| Goggles Model | Platform ID | Firmware | Install Layout | Support Status |
+| :--- | :--- | :--- | :--- | :--- |
+| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 10 mods + Web Panels) |
+| **DJI Goggles N3** | `zv300` | `01.00.0900` | Flat `/vendor/tg_*` (`dji_blackbox` channel) | Experimental (Core + Backgrounds + UI Themes) |
 
-<p align="center">
-  <img src="docs/images/settings-on-goggles.png" alt="The tinkerglass settings on the goggles, over the stock home screen with the Aurora background" width="720">
-  <br>
-  <sub><i>More → tinkerglass: mod settings rendered over the stock menu (captured with <code>tg dev snap</code>).</i></sub>
-</p>
+---
 
-## Highlights
+## Included Mods & Enhancements
 
-- **Non-destructive on-device runtime:** A 50 KB launcher/supervisor (`tgd`), preload loader, and isolated mod directories. `/system` is never written and stock files remain untouched. On any startup or health-check failure, tinkerglass rolls back to the previous version or falls back cleanly to the stock menu.
-- **Zero-install web app:** Connect via WebUSB, install in one click, and manage mods from an overview. Advanced tools (terminal, remote screen, raw status) live behind Developer mode. Works offline as an installable PWA.
-- **Scriptable CLI (`tg`):** Build, push RAM-only tries, stream unified logs, inspect status, and test pull requests from the terminal. Every command supports `--json`.
+Every mod below is pre-compiled and bundled directly into the G3 Fusion web installer — installable in one click over USB-C from Chrome, Edge, or Brave (Windows, macOS, Linux, or Android), and removable just as cleanly.
 
-## Mods
+| Mod | Version | Platforms | Default | Highlights |
+| :--- | :---: | :---: | :---: | :--- |
+| **PC Display** (`pcdisplay`) | `0.6.0` | G3 | Yes | Use your goggles as a sharp 1080p OLED monitor for your PC over USB-C with **100 Hz IMU head tracking** (live WebCodecs panel in the browser or [`eyepiece-pc`](https://github.com/tinkerglass-org/eyepiece-pc)). |
+| **UI Themes** (`themes`) | `1.0.0` | G3, N3 | Yes | **NEW:** Live color palette & widget shape engine (`TG_PALETTE_VERSION_STYLED`). Choose from **Fusion Emerald**, **Raven Crimson**, **Cyberpunk Neon**, **Tactical Amber**, **OLED Pure Black**, **Arctic Blue**, **Retro 95** (beveled 3D panels, checkboxes & trackbars), or stock **Tinkerglass**, plus Rounded / Sharp / Retro Bevel corner overrides. Includes a live swatch Web Panel. |
+| **Background** (`background`) | `4.7.0` | G3, N3 | Yes | **ENHANCED:** **10 OLED-calibrated dark 1920×1080 wallpapers** (`tinkerglass`, `Fusion`, `Cockpit`, `Carbon`, `Cyber`, `Crimson`, `Stealth`, `Aurora`, `Stars`, `Contours`), strict hardware-JPEG compliance & dark menu contrast zones, plus custom image upload straight from your browser. |
+| **Sounds** (`sounds`) | `1.4.0` | G3 | Yes | **ENHANCED:** **9 piezo button sound packs** (`Soft click`, `Chime`, `Bubble`, `Wood`, `Tick`, plus new `Fusion`, `Cyber`, `Retro`, `Tactical`), **5 custom startup/boot chimes** (`Fusion rise`, `Raven pulse`, `Retro power-up`, `Cockpit ready`, `Soft chime`) played asynchronously on startup, and live 10–200% buzzer volume scaling. |
+| **Analog FPV — Fusion Pro** (`analog`) | `0.3.2` | G3 | Optional (`BETA`) | **ENHANCED:** 5.8 GHz 4-antenna analog receiver upgraded with **M2M4 SNR weighting + phase-aligned CP 4-antenna combiner** (`cp_hook.bin`), **continuous fractional `media0_pll` panel clock trim** (eliminates periodic OLED blink/re-lock), and **peak-memory + anti-hunting heat** in `fastgain` (`radio_hook.bin`). |
+| **Raven Analog — QuadFusion** (`twotoz_analog`) | `0.2.0` | G3 | Optional (`BETA`) | **ENHANCED:** Alternative 4-antenna 5.8 GHz analog receiver from Raven upgraded with **phase-impulse FM click suppression**, **steady black level**, **5-tap pre-discriminator IQ channel filter**, **hardware `fsqrt` SmartColor + 128-bit NEON memcpy**, and **2.4 GHz GFSK silencing** during analog mode. |
+| **Screen Cast** (`screencast`) | `0.5.0` | G3 | Optional (`BETA`) | Stream live goggles video (drone feed + OSD or clean camera) over USB or Wi-Fi to your PC or browser. |
+| **OSD Fonts** (`osd_fonts`) | `0.4.0` | G3 | Optional | High-definition MSP DisplayPort OSD font packs for Betaflight, INAV, ArduPilot, and Kiss with live browser upload panel. |
+| **Aircraft List** (`aircraft_list`) | `1.1.2` | G3 | Optional | Hide aircraft you don't fly from DJI's *Select Aircraft* menu (live toggle per model). |
+| **Network** (`network`) | `0.3.0` | G3 | Optional (`BETA`) | Configure a 2.4/5 GHz Wi-Fi hotspot on the goggles or join an existing Wi-Fi network for wireless Screen Cast & debugging. |
 
-Mods are small add-ons that extend the goggles with new features, such as screen streaming, custom sounds or analog video, and appear in the goggles' own menu.
+---
 
-- **[`tinkerglass-mod` topic](https://github.com/topics/tinkerglass-mod):** mods on GitHub. Tag your repository with it to be found.
-- **[`mods/`](mods/):** mods whose sources live in this repository. See [Writing a mod](docs/mods.md).
+## Core Platform & Safety Upgrades
 
-In every build, select the mods you want before installing: only the selected mods are
-installed, and the preselection may not include everything you need (analog video, for
-example, is not preselected on the legacy install screen).
+- **Never touches `/system`:** G3 Fusion installs strictly alongside DJI's firmware (`/vendor/tinkerglass` on G3; `/vendor/tg_*` on N3) and modifies zero stock system files.
+- **Hardened `BACK` boot bypass (`tgd`):** Skipping mods during power-on requires **holding `BACK` for ≥ 1.0 s** or **pressing `BACK` twice within 1.5 s** — preventing accidental single bumps from skipping auto-start.
+- **Automatic crash recovery & watchdog:** If any mod crashes or fails its health checks, `tgd` automatically falls back to the stock DJI UI and identifies the suspect mod in the web app.
+- **Goggles N3 loopback TCP stream fallback + `tg_ui_key_or_fd`:** Extends the C SDK so stream-based mods can communicate cleanly on `zv300` without losing event-driven input latency.
+- **One-click uninstall:** Restore your goggles to 100% stock anytime from the browser (optionally keeping your settings and custom wallpapers).
 
-The marketplace instructions below apply only to web-app builds that include the marketplace.
-The production web app may not include it yet.
+---
 
-Install trusted mods from the catalog in the web app: connect the goggles, select a mod, then
-**Preview** and **Install**.
+## Quick Start (Browser — Recommended)
 
-In the web app, to install a mod from a repository URL, turn on Developer mode and then
-**Show and install untrusted mods** (this page session only); that setting is also needed for
-untrusted mods and ZIP files. On freshly connected goggles the app opens the install screen,
-which has no Developer settings, and **Cancel** is missing until something is installed.
-Install (or try) a first selection, which always includes the core; then open **More** in the
-Overview, turn on **Developer mode**, tick **Show and install untrusted mods**, and return
-with **Mods** → **Add or remove mods**.
+1. Open **[https://g3fusion.pedritapps.com](https://g3fusion.pedritapps.com)** in **Chrome, Edge, or Brave** (desktop or Android) and choose your language (`EN` / `ES` / `DE` / `FR`).
+2. Power on your **DJI Goggles 3** (`01.00.1600`) or **Goggles N3** (`01.00.0900`) and plug them in via a USB-C data cable.
+   - *Windows (first time only):* Install the WinUSB driver for **BULK Interface (Interface 4)** (`2CA3:0020`) using [Zadig](https://zadig.akeo.ie).
+   - *Linux (first time only):* Add a udev rule for vendor `2ca3` (shown directly in the Connect screen).
+3. Click **Open Installer → Connect Goggles**, select the mods you want, and click:
+   - **Just try it (RAM · until restart)** on G3 to test everything non-destructively in RAM first, or
+   - **Install** for a persistent installation (you can toggle **Start at power-on** independently afterward).
+4. On the goggles, navigate to **More → tinkerglass** to switch themes, wallpapers, boot chimes, analog receivers, and mod settings live.
 
-The setting does not add a local checkout. A checkout must be placed in `mods-external/` and
-built by the local development server (`pnpm tg web`) with the Android NDK; it can only be tried
-until restart. See [Local mod checkouts](docs/dev.md#local-mod-checkouts).
+---
 
-A mod is trusted when a verified attestation shows it was built in the `tinkerglass-org`
-organization or attested by a maintainer. Trust does not guarantee that a mod is safe.
+## Building & Testing from Source
 
-Always installed: the core (*More* menu integration, console, UI-hide lease, health
-monitoring).
+### Prerequisites
+- **Node.js 24+** and **pnpm 12** (`npx pnpm@12.23.0`)
+- **Android NDK r25+** (`ANDROID_NDK_HOME` set to your NDK root)
+- **Host C compiler** (`cc` / `gcc` / `clang`) for host unit tests
 
-## Quick start
+### Helper Script (`build-and-try-g3.sh`)
 
-1. Power on the goggles (firmware `01.00.1600`) and connect them over USB.
-2. Open the [web app](https://tinkerglass.org/app/) (or run `tg web` locally, see below).
-3. Click **Connect**, select the mods you want (see [Mods](#mods): the preselection does not install everything), then **Install** (or **Try** for a RAM-only session). In web-app builds that include the marketplace, **Preview** the selection first. The web app uses a configured mod proxy.
+```bash
+# Run TypeScript typecheck + host C/TS test suites (tgd, sdk, analog, background, themes, sounds)
+./build-and-try-g3.sh test
 
-The `tg` CLI is on [npmjs.com](https://www.npmjs.com/package/tinkerglass). Each version carries its own device bundle and web app,
-so it needs only [Node.js](https://nodejs.org) 24 or newer (it comes with npm) and `adb` to talk to the goggles:
+# Build complete Goggles 3 (zv902) bundle with all 10 mods + embedded web panels
+./build-and-try-g3.sh build-g3
 
-```sh
-npm i -g tinkerglass            # Puts `tg` on PATH (or without installing: npx tinkerglass <command>)
+# Build Goggles N3 (zv300) bundle (Core + Background + UI Themes)
+./build-and-try-g3.sh build-n3
 
-tg doctor                       # Checks this computer's tools and the goggles
-tg adb                          # Turns on ADB over USB (the goggles on, plugged in)
-tg install                      # Installs this version with its default mods
-tg web                          # This version's web app at http://localhost:5199/app/
+# Build the static multilingual Web Installer into host/web/build/
+./build-and-try-g3.sh build-web
 
-npm i -g tinkerglass@latest     # Update
+# Try Analog Fusion Pro non-destructively in RAM on connected DJI Goggles 3
+./build-and-try-g3.sh adb
+./build-and-try-g3.sh push
+
+# Or try Raven QuadFusion non-destructively in RAM
+./build-and-try-g3.sh push-raven
 ```
 
-On Windows, the goggles' *BULK Interface (Interface 4)* needs the WinUSB driver once ([Zadig](https://zadig.akeo.ie)).
-iPhone and iPad can't connect: iOS has no WebUSB support.
+### Self-Hosting the Web Installer (Docker)
 
-## Community and support
+A ready-to-run Nginx static container configuration is provided in [`deploy/`](deploy/):
 
-- **[Discord](https://discord.gg/VDQUHDF6An):** questions, ideas for mods, and showing what you built.
-- **[Issues](https://github.com/tinkerglass-org/tinkerglass/issues):** bugs and feature requests. `tg logs` output and your firmware version help a lot.
-- **[Discussions](https://github.com/tinkerglass-org/tinkerglass/discussions):** longer-form questions and proposals.
-
-The code is hosted on [github.com/tinkerglass-org](https://github.com/tinkerglass-org), with a mirror at [codeberg.org/tinkerglass](https://codeberg.org/tinkerglass).
-
-## Development
-
-```sh
-pnpm install            # Requires Node.js >= 24
-pnpm tg doctor          # Check local tools (adb, Android NDK, gh)
-pnpm tg web             # Build platform and start the dev app at http://localhost:5173/app/
-pnpm tg dev push        # Build and push the working tree to RAM on the goggles
-pnpm tg logs -f         # Follow unified device, bridge, and kernel logs
-pnpm tg dev test        # Run host test suite (tgd safety, install flow, planner, DUML)
+```bash
+./build-and-try-g3.sh build-web
+cd deploy && docker compose up -d
 ```
 
-Development stays on a checkout with [pnpm](https://pnpm.io): `pnpm tg <command>` runs this tree's copy of `tg`; the docs write `tg`.
-The installed `tg` talks to the goggles (`tg status`, `install`, `config`, `logs`, …; `--pr=<n>` needs the [GitHub CLI](https://cli.github.com)).
-What builds from source (`tg dev build|pack|panel|proto|schema|test`, `tg web --build|--bundle|--base|--local-proxy`,
-`tg dev push` or `tg install` with named mods) needs a checkout; a bare `tg dev push` tries the bundle it carries in RAM.
+Note: WebUSB requires **HTTPS** (or `http://localhost`). Place the container behind a TLS reverse proxy such as Caddy, Cloudflare Tunnel, or Nginx.
 
-Documentation: [Development & releases](docs/dev.md) · [Writing a mod](docs/mods.md) · [Architecture](docs/architecture.md) · [Safety & hardware status](docs/safety.md) · [Agent instructions](AGENTS.md)
+---
 
-Pull requests are welcome. Every PR is built by CI, and `tg dev push --pr=<n>` tries its
-bundle on your goggles without installing anything.
+## Verification Status
 
-<details>
-<summary><b>Repository layout</b></summary>
+| Component | Verification |
+| :--- | :--- |
+| TypeScript & SvelteKit (`pnpm typecheck`, `vite build`, service worker) | Verified passing (0 errors) |
+| Host C & TS unit suites (`tgd`, `sdk`, `analog`, `background`, `themes`, `sounds`, `web`) | Verified passing on x86_64 host (including strict DJI baseline 4:4:4 JPEG decoder, OLED luma contrast, WCAG theme contrast, piezo physics, and DSP/combiner tests) |
+| Cross-compilation (`aarch64-linux-android28` + `armv7em` Cortex-M7 hooks) | Verified clean builds for both `zv902` (G3) and `zv300` (N3) |
+| Live RF / OLED flight validation on physical hardware | Recommended to verify first via **Try in RAM** (`push` / *Just try it*) before enabling **Start at power-on** |
 
-```text
-contract/        Single source of truth for device paths, labels, limits, and firmware matrix
-device/sdk/      Mod SDK (tg.h) and shared hardware hub interface (tg_hub.h)
-device/runtime/  tgd (launcher, supervisor, installer), preload loader, init .rc
-device/core/     core.display, core.menu, core.settings, core.hub
-host/core/       Shared TypeScript core used by both the web app and CLI
-host/cli/        tg CLI
-host/web/        SvelteKit static web app
-```
+---
 
-</details>
+## Credits & License
 
-## License
+G3 Fusion is free software licensed under the **GNU Affero General Public License v3.0 or later (`AGPL-3.0-or-later`)** — see [`LICENSE`](LICENSE), [`NOTICE`](NOTICE), and [`THIRD-PARTY-NOTICES`](THIRD-PARTY-NOTICES).
 
-AGPL-3.0-or-later. Based on [toolya](https://toolya.dev) and [natartos](https://github.com/grom-labs/natartos) by grom-labs; see [NOTICE](NOTICE). Not affiliated with, authorized, or endorsed by DJI.
+This project stands on the shoulders of extraordinary open-source work:
+- [**Tinkerglass**](https://github.com/tinkerglass-org/tinkerglass) (AGPL-3.0-or-later) — core runtime (`tgd`, `loader`, `tg-usbd`, `core.*`), WebUSB/WebADB installer, PC Display, Screen Cast, OSD Fonts, Sounds, Background, Aircraft List, Network, and Analog FPV.
+- [**Raven**](https://github.com/raven-analog/raven) by Twotoz & C5VRX contributors (AGPL-3.0-or-later) — QuadFusion 4-antenna 5.8 GHz analog receiver, Sparrow2 RF/CP hooks, SmartColor, and Tinkerglass mod packaging.
+- [**toolya**](https://toolya.dev) and [**natartos**](https://github.com/grom-labs/natartos) by grom-labs (AGPL-3.0) — foundational Goggles 3 research and hooks.
+- **OpenDJI** and the wider FPV modding community.
+
+> **Disclaimer:** Not affiliated with, authorized, or endorsed by DJI. DJI, Goggles 3, and Goggles N3 are trademarks of SZ DJI Technology Co., Ltd. Enabling ADB and running third-party software on your own hardware is done strictly at your own risk and comes without warranty.
