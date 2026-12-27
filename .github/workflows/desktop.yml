@@ -40,6 +40,7 @@ jobs:
         working-directory: desktop/g3-fusion-desktop
     steps:
       - name: Install build dependencies
+        working-directory: .
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
