@@ -1,20 +1,16 @@
-// Installable app: the web app manifest and its icons. Both are prerendered endpoints
-// (routes/manifest.webmanifest, routes/icons/[file]), generated at build time, so a preview can
-// say so in its name and colour, and the PNGs need no image tool: the mark is drawn here.
+// Installable app: the web app manifest and its icons (G3 Fusion).
 import { encodePng } from "#core/png.ts";
 
-/** Tokens from app.css (:root, light scheme) and its dark scheme; a test keeps them equal. */
+/** Tokens from app.css (:root, light scheme) and its dark scheme; pwa.test.ts keeps them equal. */
 export const COLORS = {
-  bg: "#eef6f6",
-  accent: "#0a7266",
+  bg: "#f4f3ef",
+  accent: "#c9460d",
   accentInk: "#ffffff",
-  warn: "#8a5300",
-  warnSoft: "#fbf1de",
+  warn: "#8f5600",
+  warnSoft: "#fbf0db",
 } as const;
-export const DARK = { bg: "#0c1416", warnSoft: "#33270f" } as const;
+export const DARK = { bg: "#0a0c10", warnSoft: "#2e230d" } as const;
 
-/** What Chrome needs to install (a 192 and a 512 px icon) plus a maskable one for Android's
- *  icon shapes. PNG, not SVG: Android's installed apps (WebAPKs) want bitmaps. */
 export const ICONS = [
   { file: "icon-192.png", size: 192, purpose: "any" },
   { file: "icon-512.png", size: 512, purpose: "any" },
@@ -40,35 +36,27 @@ export interface WebManifest {
   icons: { src: string; sizes: string; type: "image/png"; purpose: Icon["purpose"] }[];
 }
 
-/** The manifest. Its URLs are relative to the manifest itself (`<base>/manifest.webmanifest`),
- *  so one file works under any base path (TG_BASE, `tg web --base`). No `id`: it defaults to
- *  start_url, so each base path (and each preview origin) is an app of its own. */
 export function webManifest(site: SiteKind): WebManifest {
   const pr = site.pr ? ` #${site.pr}` : "";
   return {
-    name: site.preview ? site.dev ? "tinkerglass development (unstable)" : `tinkerglass preview${pr} (unchecked code)` : "tinkerglass",
-    short_name: site.preview ? site.dev ? "tg dev" : `tg preview${pr}` : "tinkerglass",
-    description: "Install and manage mods on DJI Goggles 3 over USB.",
+    name: site.preview ? site.dev ? "G3 Fusion development (unstable)" : `G3 Fusion preview${pr}` : "G3 Fusion",
+    short_name: site.preview ? site.dev ? "G3F dev" : `G3F #${site.pr ?? "pr"}` : "G3 Fusion",
+    description: "FPV mod suite & WebUSB installer for DJI Goggles 3 & N3.",
     start_url: "app/",
     scope: "./",
     display: "standalone",
-    background_color: COLORS.bg,
+    background_color: DARK.bg,
     theme_color: site.preview ? COLORS.warnSoft : COLORS.bg,
     icons: ICONS.map((i) => ({ src: `icons/${i.file}`, sizes: `${i.size}x${i.size}`, type: "image/png", purpose: i.purpose })),
   };
 }
 
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
-/** coverage of a pixel by a shape, from the signed distance (px) to its edge: 1 px anti-aliasing */
 const cover = (sd: number) => Math.min(1, Math.max(0, 0.5 - sd));
 
-/** The two-lens mark of docs/images/mark.svg in its own units: each lens centre `lens` left and
- *  right of the middle, ring radius `ring` with half-stroke `half`, the front lens's dot, and the
- *  back lens at `back` opacity. Its outer edge is 190 units from the middle. */
+/** Visor geometry units for the G3 Fusion mark (kept within safe circle for maskable icons). */
 export const MARK = { lens: 66, ring: 104, half: 20, dot: 38, back: 0.45, edge: 190 } as const;
 
-/** The mark in white on a rounded square ("any") or a full square with the mark inside Android's
- *  safe circle ("maskable", radius 40 % of the size). Previews use the warning colour. */
 export function iconRgba(size: number, purpose: Icon["purpose"], preview = false): Uint8Array {
   const [fr, fg, fb] = rgb(preview ? COLORS.warn : COLORS.accent);
   const [mr, mg, mb] = rgb(COLORS.accentInk);
@@ -84,7 +72,6 @@ export function iconRgba(size: number, purpose: Icon["purpose"], preview = false
         : cover(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - corner);
       const df = Math.hypot(px + lens, py), db = Math.hypot(px - lens, py);
       const front = Math.max(cover(Math.abs(df - ring) - half), cover(df - dot));
-      // the back lens is drawn over the front one at its opacity, in the same colour (as in the SVG)
       const mark = front + (1 - front) * MARK.back * cover(Math.abs(db - ring) - half);
       const o = (y * size + x) * 4;
       out[o] = Math.round(fr + (mr - fr) * mark);
@@ -96,7 +83,6 @@ export function iconRgba(size: number, purpose: Icon["purpose"], preview = false
   return out;
 }
 
-/** pixels per mark unit: the mark's outer edge at 33 % (maskable) or 36 % of the icon's size */
 export const markScale = (size: number, purpose: Icon["purpose"]) => ((purpose === "maskable" ? 0.33 : 0.36) * size) / MARK.edge;
 
 export const iconPng = (icon: Icon, preview = false) => encodePng(icon.size, icon.size, iconRgba(icon.size, icon.purpose, preview));

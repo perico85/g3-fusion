@@ -6,7 +6,8 @@ services:
     ports:
       - "127.0.0.1:8430:80"
     volumes:
-      - ../host/web/build:/usr/share/nginx/html:ro
+      # Mount parent dir so rebuilding host/web/build never invalidates the bind-mount inode
+      - ../host/web:/srv/web:ro
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     networks:
       - shared_network
