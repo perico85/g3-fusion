@@ -90,14 +90,80 @@ static const snd_note tick_select[] = { { 3800, 3, 6 } };
 static const snd_note tick_back[] = { { 3300, 3, 6 } };
 static const snd_note tick_done[] = { { 3800, 3, 6 }, { 0, 0, 50 }, { 3800, 3, 6 } };
 
+/* Fusion: crisp harmonic pulse, ascending triad on select, soft fifth down on back. */
+static const snd_note fusion_move[] = { { 3000, 6, 10 } };
+static const snd_note fusion_select[] = { { 2400, 9, 14 }, { 3200, 10, 18 }, { 4000, 8, 22 } };
+static const snd_note fusion_back[] = { { 3600, 9, 16 }, { 2500, 8, 22 } };
+static const snd_note fusion_done[] = { { 2200, 9, 18 }, { 2937, 10, 18 }, { 3520, 10, 22 }, { 0, 0, 25 }, { 4400, 9, 45 } };
+
+/* Cyber: tight electronic arpeggio chirps. */
+static const snd_note cyber_move[] = { { 3400, 5, 6 }, { 4200, 5, 6 } };
+static const snd_note cyber_select[] = { { 2200, 8, 8 }, { 2900, 9, 8 }, { 3800, 9, 8 }, { 4600, 7, 12 } };
+static const snd_note cyber_back[] = { { 4400, 8, 8 }, { 3400, 9, 8 }, { 2400, 8, 12 } };
+static const snd_note cyber_done[] = { { 2000, 8, 10 }, { 2600, 9, 10 }, { 3400, 10, 10 }, { 4400, 9, 12 }, { 0, 0, 20 }, { 4800, 8, 30 } };
+
+/* Retro: 8-bit console coin & fanfare intervals. */
+static const snd_note retro_move[] = { { 2637, 8, 10 } };
+static const snd_note retro_select[] = { { 1976, 11, 22 }, { 2637, 12, 42 } };
+static const snd_note retro_back[] = { { 2349, 10, 22 }, { 1760, 10, 36 } };
+static const snd_note retro_done[] = { { 2093, 10, 22 }, { 2637, 10, 22 }, { 3136, 11, 22 }, { 4186, 11, 55 } };
+
+/* Tactical: short aviation cockpit confirmation pips. */
+static const snd_note tactical_move[] = { { 3200, 4, 6 } };
+static const snd_note tactical_select[] = { { 3200, 7, 10 }, { 0, 0, 15 }, { 3200, 7, 10 } };
+static const snd_note tactical_back[] = { { 2100, 7, 18 } };
+static const snd_note tactical_done[] = { { 2800, 8, 12 }, { 0, 0, 20 }, { 2800, 8, 12 }, { 0, 0, 20 }, { 3600, 9, 32 } };
+
 static const snd_set SND_SETS[] = {
     { "Soft click", { SND_P(soft_move), SND_P(soft_select), SND_P(soft_back), SND_P(soft_done) } },
     { "Chime", { SND_P(chime_move), SND_P(chime_select), SND_P(chime_back), SND_P(chime_done) } },
     { "Bubble", { SND_P(bubble_move), SND_P(bubble_select), SND_P(bubble_back), SND_P(bubble_done) } },
     { "Wood", { SND_P(wood_move), SND_P(wood_select), SND_P(wood_back), SND_P(wood_done) } },
     { "Tick", { SND_P(tick_move), SND_P(tick_select), SND_P(tick_back), SND_P(tick_done) } },
+    { "Fusion", { SND_P(fusion_move), SND_P(fusion_select), SND_P(fusion_back), SND_P(fusion_done) } },
+    { "Cyber", { SND_P(cyber_move), SND_P(cyber_select), SND_P(cyber_back), SND_P(cyber_done) } },
+    { "Retro", { SND_P(retro_move), SND_P(retro_select), SND_P(retro_back), SND_P(retro_done) } },
+    { "Tactical", { SND_P(tactical_move), SND_P(tactical_select), SND_P(tactical_back), SND_P(tactical_done) } },
 };
 #define SND_NSETS ((int)(sizeof SND_SETS / sizeof SND_SETS[0]))
+
+/* Startup / boot chimes played asynchronously once tinkerglass loads. */
+typedef struct {
+    const char *name;
+    snd_pattern p;
+} snd_boot_set;
+
+static const snd_note boot_fusion[]  = { { 1976, 8, 30 }, { 2637, 9, 30 }, { 3296, 10, 35 }, { 3951, 9, 65 } };
+static const snd_note boot_raven[]   = { { 1850, 11, 22 }, { 0, 0, 25 }, { 2400, 12, 22 }, { 0, 0, 25 }, { 3100, 10, 55 } };
+static const snd_note boot_retro[]   = { { 1568, 9, 20 }, { 2093, 10, 20 }, { 2637, 10, 20 }, { 3136, 11, 24 }, { 4186, 10, 60 } };
+static const snd_note boot_cockpit[] = { { 2800, 8, 16 }, { 0, 0, 28 }, { 2800, 8, 16 }, { 0, 0, 28 }, { 3800, 9, 45 } };
+static const snd_note boot_soft[]    = { { 2349, 6, 35 }, { 3136, 7, 55 } };
+
+static const snd_boot_set SND_BOOT_SETS[] = {
+    { "Fusion rise",    SND_P(boot_fusion) },
+    { "Raven pulse",    SND_P(boot_raven) },
+    { "Retro power-up", SND_P(boot_retro) },
+    { "Cockpit ready",  SND_P(boot_cockpit) },
+    { "Soft chime",     SND_P(boot_soft) },
+};
+#define SND_NBOOT ((int)(sizeof SND_BOOT_SETS / sizeof SND_BOOT_SETS[0]))
+#define SND_BOOT_OFF 0
+#define SND_BOOT_DEFAULT "Fusion rise"
+
+static inline const char *snd_boot_name(int b) {
+    if (b == SND_BOOT_OFF) return "Off";
+    return b > 0 && b <= SND_NBOOT ? SND_BOOT_SETS[b - 1].name : NULL;
+}
+
+static inline int snd_boot_choice(const char *name) {
+    for (int b = 0; name && b <= SND_NBOOT; b++)
+        if (!strcmp(snd_boot_name(b), name)) return b;
+    return SND_BOOT_OFF;
+}
+
+static inline const snd_pattern *snd_boot_pattern(int b) {
+    return b > 0 && b <= SND_NBOOT ? &SND_BOOT_SETS[b - 1].p : NULL;
+}
 
 /* Original's clicks as DJI's buzzer.json has them: B_DI for move, select and
  * back, B_DIDI for connected. Played by us only when the volume is not 100 %. */

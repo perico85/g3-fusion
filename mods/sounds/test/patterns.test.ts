@@ -32,7 +32,7 @@ const note = (choice: string, volume: number, all: boolean, d: number) =>
   Number(run(["note", choice, String(volume), all ? "1" : "0", String(d)])[0][0]);
 
 const manifest = validateManifest(JSON.parse(readFileSync(resolve(HERE, "../mod.json"), "utf8")));
-const SETS = ["Soft click", "Chime", "Bubble", "Wood", "Tick"];
+const SETS = ["Soft click", "Chime", "Bubble", "Wood", "Tick", "Fusion", "Cyber", "Retro", "Tactical"];
 const CLICKS = {
   move: ["15-MoveFocus.wav", "3-Selector.wav", "5-SwitchSelectedBox.wav"],
   select: ["2-ButtonAndSelectBox.wav", "6-EnterMenu.wav", "17-SubMenu.wav"],
@@ -185,4 +185,25 @@ test("Apply to all sounds on: DJI's own notes get the volume, and Off silences t
 test("Apply to all sounds off: DJI's own notes stay stock, even with Off", () => {
   for (const choice of ["Original", ...SETS, "Off"])
     for (const v of [10, 200]) assert.equal(note(choice, v, false, 8), 8, `${choice} ${v} %`);
+});
+
+test("startup chimes match mod.json and obey piezo limits", () => {
+  const rows = run(["boots"])[0].map((l) => l.split("\t"));
+  const f = manifest.config!.boot_sound;
+  assert.deepEqual(rows.map(([n]) => n), f.options);
+  assert.equal(f.default, "Fusion rise");
+  assert.equal(f.live, true);
+  assert.equal(rows[0][0], "Off");
+  assert.equal(rows[0][1], "off");
+  for (const [name, spec] of rows.slice(1)) {
+    const p = parse(spec);
+    assert.ok(p.length >= 2 && p[0].duty > 0 && p[p.length - 1].duty > 0, `${name}: starts and ends with tone`);
+    assert.ok(length(p) <= 450, `${name}: length ${length(p)} ms`);
+    for (const n of p) {
+      if (!n.duty) { assert.ok(n.ms >= 10 && n.ms <= 60, `${name}: rest ${n.ms} ms`); continue; }
+      assert.ok(n.hz >= 1500 && n.hz <= 5000, `${name}: ${n.hz} Hz`);
+      assert.ok(n.duty <= 18, `${name}: duty ${n.duty} %`);
+      assert.ok(n.ms >= 4 && n.ms <= 80, `${name}: ${n.ms} ms`);
+    }
+  }
 });

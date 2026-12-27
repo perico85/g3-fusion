@@ -47,6 +47,7 @@ typedef int (*gs_playback_fn)(void *, unsigned int, unsigned int, int);
 static const tg_host *H;
 static int g_active;                 /* tg_mod_init ran and DJI's buzzer API was found */
 static int g_choice = SND_ORIGINAL;
+static int g_boot = SND_BOOT_OFF;
 static int g_volume = SND_VOL_DEFAULT;
 static int g_all = 1;                /* volume and Off apply to every buzzer sound */
 static buzzer_play_fn g_real_play;
@@ -61,13 +62,19 @@ static pthread_mutex_t g_mu = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_cv;
 static const snd_pattern *g_pending;
 static int g_pending_stock;          /* preview of Original: one stock click */
+static int g_pending_delay_ms;       /* optional pre-play delay (startup chime) */
 
-static void request(const snd_pattern *p, int stock) {
+static void request_delayed(const snd_pattern *p, int stock, int delay_ms) {
     pthread_mutex_lock(&g_mu);
     g_pending = p;
     g_pending_stock = stock;
+    g_pending_delay_ms = delay_ms;
     pthread_cond_signal(&g_cv);
     pthread_mutex_unlock(&g_mu);
+}
+
+static void request(const snd_pattern *p, int stock) {
+    request_delayed(p, stock, 0);
 }
 
 /* Exported: preloaded into dji_glasses' children too, where tg_mod_init never
@@ -127,6 +134,11 @@ static int read_choice(void) {
     return snd_choice(H->cfg_get(NULL, "sound", v, sizeof v) > 0 ? v : SND_CHOICE_DEFAULT);   /* unset: the default; unknown: Original */
 }
 
+static int read_boot(void) {
+    char v[32];
+    return snd_boot_choice(H->cfg_get(NULL, "boot_sound", v, sizeof v) > 0 ? v : SND_BOOT_DEFAULT);
+}
+
 static int read_volume(void) {
     char v[16];
     if (H->cfg_get(NULL, "volume", v, sizeof v) <= 0) return SND_VOL_DEFAULT;
@@ -154,35 +166,49 @@ static void *worker(void *arg) {
         while (!g_pending && !g_pending_stock) pthread_cond_wait(&g_cv, &g_mu);
         const snd_pattern *p = g_pending;
         int stock = g_pending_stock;
+        int delay_ms = g_pending_delay_ms;
         g_pending = NULL;
         g_pending_stock = 0;
+        g_pending_delay_ms = 0;
         pthread_mutex_unlock(&g_mu);
 
+        if (delay_ms > 0) usleep((useconds_t)delay_ms * 1000u);
         if (p) play(p);
         if (stock) buzzer_play(0, PREVIEW_WAV, false, 0);   /* g_choice is Original: goes to DJI */
     }
     return NULL;
 }
 
-/* The loader's notice: new settings. A new choice or volume plays once as a preview. */
+/* The loader's notice: new settings. A new choice, boot chime or volume plays once as a preview. */
 __attribute__((visibility("default"))) void tg_mod_changed(int what) {
     if (!(what & TG_CHANGED_CONFIG) || !__atomic_load_n(&g_active, __ATOMIC_ACQUIRE)) return;
-    int c = read_choice(), v = read_volume(), all = read_all();
+    int c = read_choice(), b = read_boot(), v = read_volume(), all = read_all();
     if (all != __atomic_load_n(&g_all, __ATOMIC_RELAXED)) {
         __atomic_store_n(&g_all, all, __ATOMIC_RELAXED);
         TG_LOG(H, TG_INFO, "all sounds: %s", all ? "on" : "off");
     }
-    if (c == __atomic_load_n(&g_choice, __ATOMIC_RELAXED) && v == __atomic_load_n(&g_volume, __ATOMIC_RELAXED)) return;
-    __atomic_store_n(&g_choice, c, __ATOMIC_RELAXED);
-    __atomic_store_n(&g_volume, v, __ATOMIC_RELAXED);
-    TG_LOG(H, TG_INFO, "sound set: %s, volume %d %%", snd_choice_name(c), v);
-    preview();
+    int boot_changed = b != __atomic_load_n(&g_boot, __ATOMIC_RELAXED);
+    if (boot_changed) {
+        __atomic_store_n(&g_boot, b, __ATOMIC_RELAXED);
+        TG_LOG(H, TG_INFO, "startup chime: %s", snd_boot_name(b));
+    }
+    int click_changed = c != __atomic_load_n(&g_choice, __ATOMIC_RELAXED) || v != __atomic_load_n(&g_volume, __ATOMIC_RELAXED);
+    if (click_changed) {
+        __atomic_store_n(&g_choice, c, __ATOMIC_RELAXED);
+        __atomic_store_n(&g_volume, v, __ATOMIC_RELAXED);
+        TG_LOG(H, TG_INFO, "sound set: %s, volume %d %%", snd_choice_name(c), v);
+        preview();
+    } else if (boot_changed && c != SND_OFF) {
+        const snd_pattern *bp = snd_boot_pattern(b);
+        if (bp) request(bp, 0);
+    }
 }
 
 __attribute__((visibility("default")))
 int tg_mod_init(const tg_host *host) {
     H = host;
     g_choice = read_choice();
+    g_boot = read_boot();
     g_volume = read_volume();
     g_all = read_all();
 
@@ -207,7 +233,11 @@ int tg_mod_init(const tg_host *host) {
     if (r != 0) { TG_LOG(H, TG_ERROR, "no sound thread; all sounds stay stock"); return 0; }
 
     __atomic_store_n(&g_active, 1, __ATOMIC_RELEASE);
-    TG_LOG(H, TG_INFO, "sound set: %s, volume %d %%, all sounds %s", snd_choice_name(g_choice), g_volume,
-           g_all ? "on" : "off");
+    if (g_choice != SND_OFF) {
+        const snd_pattern *bp = snd_boot_pattern(g_boot);
+        if (bp) request_delayed(bp, 0, 650);
+    }
+    TG_LOG(H, TG_INFO, "sound set: %s, startup chime: %s, volume %d %%, all sounds %s",
+           snd_choice_name(g_choice), snd_boot_name(g_boot), g_volume, g_all ? "on" : "off");
     return 0;
 }

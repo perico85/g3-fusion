@@ -51,6 +51,12 @@ int main(void) {
                     printf("%s\t%s\t", SND_SETS[s].name, kinds[k]);
                     notes(&SND_SETS[s].p[k]);
                 }
+        } else if (!strcmp(f[0], "boots")) {
+            for (int b = 0; snd_boot_name(b); b++) {
+                const snd_pattern *p = snd_boot_pattern(b);
+                printf("%s\t", snd_boot_name(b));
+                if (p) notes(p); else printf("off\n");
+            }
         }
         printf("--\n");
     }
