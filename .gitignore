@@ -1,5 +1,4 @@
 node_modules/
-mods-external/
 out/
 dist/
 build/
@@ -12,6 +11,7 @@ build/
 .env.*
 *.pem
 *.key
+leeme.txt
 .DS_Store
 .idea/
 .vscode/
@@ -19,6 +19,7 @@ __pycache__/
 
 # web build inputs/outputs
 host/web/static/bundle/
+host/web/static/downloads/
 host/web/build/
 host/web/.svelte-kit/
 

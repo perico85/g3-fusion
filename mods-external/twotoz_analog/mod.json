@@ -1,0 +1,123 @@
+{
+  "schema": 3,
+  "id": "twotoz_analog",
+  "name": "Raven Analog",
+  "version": "0.2.0",
+  "summary": "QuadFusion 5.8 GHz analog receiver with phase-impulse declicker, IQ channel filter, and SmartColor.",
+  "description": "G3 Fusion enhanced Raven QuadFusion analog receiver for DJI Goggles 3 (fw 01.00.1600): adds phase-impulse FM click suppression, steady black level, 5-tap pre-discriminator IQ channel filter, hardware fsqrt SmartColor, and 2.4 GHz GFSK silencing during analog mode. One analog mod at a time is recommended; select Raven Analog in Select Aircraft to start.",
+  "authors": [
+    "Twotoz"
+  ],
+  "license": "AGPL-3.0-or-later",
+  "links": {
+    "source": "https://github.com/raven-analog/tinkerglass-mod-raven",
+    "issues": "https://github.com/raven-analog/raven/issues"
+  },
+  "requires": {
+    "core.menu": "^1.1.0",
+    "core.display": "^1.1.0"
+  },
+  "default": false,
+  "capabilities": [
+    "One analog mod at a time is recommended; another one installed does no harm.",
+    "Uses the goggles' radio for analog video. The digital link is unavailable while analog is active.",
+    "Adds Raven Analog to Select Aircraft and uses VIDEO0 under the DJI menus.",
+    "Restores digital reception on exit and supports native recording."
+  ],
+  "assets": [
+    "assets/NOTICE",
+    "assets/tile.rgba",
+    "assets/icon.rgba",
+    "assets/raven_logo.rgba",
+    "assets/rk_s2_hook_g3_1600_fm_quad.bin",
+    "assets/rk_cp_fusion_g3_1600.bin"
+  ],
+  "build": {
+    "preload": {
+      "src": [
+        "src/native_ui/*.c"
+      ],
+      "include": [
+        "src/native_ui"
+      ],
+      "cflags": [
+        "-DRAVEN_TG_MOD"
+      ]
+    },
+    "bins": {
+      "analog_view": {
+        "src": [
+          "src/analog_view.c",
+          "src/ui/raven_ui.c"
+        ],
+        "include": [
+          "src/receiver/s2"
+        ],
+        "use": [
+          "ui"
+        ],
+        "cflags": [
+          "-mcpu=cortex-a53",
+          "-DRAVEN_TG_MOD"
+        ],
+        "libs": [
+          "dl",
+          "m"
+        ]
+      },
+      "analog_channels": {
+        "src": [
+          "src/analog_channels.c",
+          "src/ui/raven_ui.c"
+        ],
+        "use": [
+          "ui"
+        ],
+        "libs": [
+          "m"
+        ],
+        "cflags": [
+          "-DRAVEN_TG_MOD"
+        ]
+      },
+      "rk_analogd": {
+        "src": [
+          "src/receiver/device/rk_analogd.c",
+          "src/receiver/device/rk_cvbs_demod.c"
+        ],
+        "include": [
+          "src/receiver/s2"
+        ],
+        "cflags": [
+          "-mcpu=cortex-a53",
+          "-fno-math-errno",
+          "-ffreestanding",
+          "-fno-builtin",
+          "-fno-stack-protector",
+          "-mno-outline-atomics",
+          "-nostdlib",
+          "-Wl,-e,_start,-no-pie",
+          "-static",
+          "-Wno-unused-command-line-argument",
+          "-DRAVEN_TG_MOD"
+        ]
+      }
+    }
+  },
+  "menu": [
+    {
+      "label": "Band Search & Channels",
+      "subtitle": "One analog mod at a time is recommended; another one installed does no harm.",
+      "icon": "assets/icon.rgba",
+      "run": "analog_channels",
+      "args": [],
+      "priority": 299,
+      "kind": "app"
+    }
+  ],
+  "sdk": "^1.1.0",
+  "platforms": {
+    "zv902": "1.0.1600"
+  },
+  "maturity": "beta"
+}
