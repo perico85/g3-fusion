@@ -12,6 +12,7 @@
     { icon: "radio", id: "analog", name: t("mod_analog_name"), tag: "5.8 GHz 4-ANT", desc: t("mod_analog_desc"), g3: true, n3: false },
     { icon: "radio", id: "raven", name: t("mod_raven_name"), tag: "5.8 GHz ALT", desc: t("mod_raven_desc"), g3: true, n3: false },
     { icon: "monitor", id: "pc", name: t("mod_pc_name"), tag: "1080p · 100 Hz", desc: t("mod_pc_desc"), g3: true, n3: false },
+    { icon: "goggles", id: "gestures", name: t("mod_gestures_name"), tag: "IMU 100 Hz · BETA", desc: t("mod_gestures_desc"), g3: true, n3: false },
     { icon: "sparkle", id: "themes", name: t("mod_themes_name"), tag: "LIVE · G3 + N3", desc: t("mod_themes_desc"), g3: true, n3: true },
     { icon: "image", id: "bg", name: t("mod_bg_name"), tag: "1920×1080 · G3 + N3", desc: t("mod_bg_desc"), g3: true, n3: true },
     { icon: "bolt", id: "sounds", name: t("mod_sounds_name"), tag: "PIEZO · LIVE", desc: t("mod_sounds_desc"), g3: true, n3: false },

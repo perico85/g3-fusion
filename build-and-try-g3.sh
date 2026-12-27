@@ -103,6 +103,7 @@ case "$cmd" in
       mods/background/test/*.test.ts \
       mods/themes/test/*.test.ts \
       mods/sounds/test/*.test.ts \
+      mods/head_gestures/test/*.test.ts \
       host/web/test/pwa.test.ts \
       host/web/test/mod-icons.test.ts \
       host/web/test/theme.test.ts \
@@ -116,7 +117,7 @@ case "$cmd" in
     cat <<EOF
 Usage: $0 <command> [args]
   build        Build Goggles 3 bundle with Analog Fusion Pro only
-  build-g3     Build full Goggles 3 (zv902) bundle with all 10 G3 Fusion mods
+  build-g3     Build full Goggles 3 (zv902) bundle with all 11 G3 Fusion mods
   build-n3     Build Goggles N3 (zv300) bundle (Core + Background + UI Themes)
   build-web    Build both G3 + N3 bundles and the static multilingual Web Installer
   build-raven  Build bundle with enhanced Raven QuadFusion (mods-external/twotoz_analog)

@@ -5,7 +5,7 @@
 
 **G3 Fusion** is a unified, open-source mod distribution and browser-based WebUSB installer for **DJI Goggles 3** (`zv902`, firmware `01.00.1600`) and **DJI Goggles N3** (`zv300`, firmware `01.00.0900`).
 
-It brings together the best modular architecture, USB tooling, and native UI apps of [**Tinkerglass**](https://github.com/tinkerglass-org/tinkerglass) with the high-sensitivity 5.8 GHz analog DSP & RF work of [**Raven**](https://github.com/raven-analog/raven) — plus new on-goggle customization mods (**8 live OLED UI themes**, **10 OLED dark wallpapers**, **boot startup chimes & 9 buzzer sound packs**, **PC Display with head tracking**, **Screen Cast**, **HD OSD Fonts**, and a **multilingual EN/ES/DE/FR browser installer**).
+It brings together the best modular architecture, USB tooling, and native UI apps of [**Tinkerglass**](https://github.com/tinkerglass-org/tinkerglass) with the high-sensitivity 5.8 GHz analog DSP & RF work of [**Raven**](https://github.com/raven-analog/raven) — plus new on-goggle customization and cockpit mods (**14 live OLED UI themes**, **10 OLED dark wallpapers**, **boot startup chimes & 9 buzzer sound packs**, **100 Hz IMU Head Gestures**, **PC Display with head tracking**, **Screen Cast**, **HD OSD Fonts**, and a **multilingual EN/ES/DE/FR browser installer**).
 
 > **Live Web Installer (no downloads required):** **[https://g3fusion.pedritapps.com](https://g3fusion.pedritapps.com)**
 > *(Direct fallback mirror: [https://g3fusion.casa.pedritapps.com](https://g3fusion.casa.pedritapps.com))*
@@ -20,7 +20,7 @@ It brings together the best modular architecture, USB tooling, and native UI app
 
 | Goggles Model | Platform ID | Firmware | Install Layout | Support Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 10 mods + Web Panels) |
+| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 11 mods + Web Panels) |
 | **DJI Goggles N3** | `zv300` | `01.00.0900` | Flat `/vendor/tg_*` (`dji_blackbox` channel) | Experimental (Core + Backgrounds + UI Themes) |
 
 ---
@@ -32,6 +32,7 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 | Mod | Version | Platforms | Default | Highlights |
 | :--- | :---: | :---: | :---: | :--- |
 | **PC Display** (`pcdisplay`) | `0.6.0` | G3 | Yes | Use your goggles as a sharp 1080p OLED monitor for your PC over USB-C with **100 Hz IMU head tracking** (live WebCodecs panel in the browser or [`eyepiece-pc`](https://github.com/tinkerglass-org/eyepiece-pc)). |
+| **Head Gestures** (`head_gestures`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Hands-free 100 Hz IMU cockpit gestures (`core.hub`) — safe double-turn left shows a translucent, theme-aware **Telemetry HUD** (goggles battery & pack temp, CPU/RF thermals, fan RPM, microSD free space, armed/flight timer & live yaw tape); double-turn right toggles **1080p DVR recording** (`RecordManager`), plus **Quick Mute**, **Real View** (disarmed digital only), and **Open Console** (disarmed only). Toggle off in menu before using Avata 2 native Head Tracking. |
 | **UI Themes** (`themes`) | `1.1.0` | G3, N3 | Yes | **NEW:** Live color palette & widget shape engine (`TG_PALETTE_VERSION_STYLED`). **14 curated interfaces**: **Fusion Emerald**, **Material You**, **Antigravity**, **macOS Sequoia**, **PlayStation PS5**, **VisionOS Glass**, **Steam Deck**, **Raven Crimson**, **Cyberpunk Neon**, **Tactical Amber**, **OLED Pure Black**, **Arctic Blue**, **Retro 95** (beveled 3D panels, checkboxes & trackbars), and stock **Tinkerglass**, plus Rounded / Sharp / Retro Bevel overrides and live Web Panel. |
 | **Background** (`background`) | `4.7.0` | G3, N3 | Yes | **ENHANCED:** **10 OLED-calibrated dark 1920×1080 wallpapers** (`tinkerglass`, `Fusion`, `Cockpit`, `Carbon`, `Cyber`, `Crimson`, `Stealth`, `Aurora`, `Stars`, `Contours`), strict hardware-JPEG compliance & dark menu contrast zones, plus custom image upload straight from your browser. |
 | **Sounds** (`sounds`) | `1.4.0` | G3 | Yes | **ENHANCED:** **9 piezo button sound packs** (`Soft click`, `Chime`, `Bubble`, `Wood`, `Tick`, plus new `Fusion`, `Cyber`, `Retro`, `Tactical`), **5 custom startup/boot chimes** (`Fusion rise`, `Raven pulse`, `Retro power-up`, `Cockpit ready`, `Soft chime`) played asynchronously on startup, and live 10–200% buzzer volume scaling. |
@@ -80,7 +81,7 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 # Run TypeScript typecheck + host C/TS test suites (tgd, sdk, analog, background, themes, sounds)
 ./build-and-try-g3.sh test
 
-# Build complete Goggles 3 (zv902) bundle with all 10 mods + embedded web panels
+# Build complete Goggles 3 (zv902) bundle with all 11 mods + embedded web panels
 ./build-and-try-g3.sh build-g3
 
 # Build Goggles N3 (zv300) bundle (Core + Background + UI Themes)
@@ -115,7 +116,7 @@ Note: WebUSB requires **HTTPS** (or `http://localhost`). Place the container beh
 | Component | Verification |
 | :--- | :--- |
 | TypeScript & SvelteKit (`pnpm typecheck`, `vite build`, service worker) | Verified passing (0 errors) |
-| Host C & TS unit suites (`tgd`, `sdk`, `analog`, `background`, `themes`, `sounds`, `web`) | Verified passing on x86_64 host (including strict DJI baseline 4:4:4 JPEG decoder, OLED luma contrast, WCAG theme contrast, piezo physics, and DSP/combiner tests) |
+| Host C & TS unit suites (`tgd`, `sdk`, `analog`, `background`, `themes`, `sounds`, `head_gestures`, `web`) | Verified passing on x86_64 host (including strict DJI baseline 4:4:4 JPEG decoder, OLED luma contrast, WCAG theme contrast, piezo physics, 100 Hz IMU gesture DSP/anti-false-positive suite, and analog combiner tests) |
 | Cross-compilation (`aarch64-linux-android28` + `armv7em` Cortex-M7 hooks) | Verified clean builds for both `zv902` (G3) and `zv300` (N3) |
 | Live RF / OLED flight validation on physical hardware | Recommended to verify first via **Try in RAM** (`push` / *Just try it*) before enabling **Start at power-on** |
 
