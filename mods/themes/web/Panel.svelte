@@ -6,6 +6,12 @@
   type Swatch = { name: string; bg: string; card: string; accent: string; accent2: string; text: string; bevel?: boolean };
   const SWATCHES: Swatch[] = [
     { name: "Fusion Emerald",  bg: "#04090a", card: "#0a1518", accent: "#2be6b3", accent2: "#38bdf8", text: "#eaf6f4" },
+    { name: "Material You",    bg: "#111318", card: "#1b1f27", accent: "#a8c7fa", accent2: "#d0bcff", text: "#e8ecf4" },
+    { name: "Antigravity",     bg: "#060913", card: "#0e1426", accent: "#66b2ff", accent2: "#a78bfa", text: "#f0f5ff" },
+    { name: "macOS Sequoia",   bg: "#141518", card: "#1f2127", accent: "#409cff", accent2: "#64d2ff", text: "#f5f5f7" },
+    { name: "PlayStation PS5", bg: "#050a1c", card: "#0c1736", accent: "#4ca6ff", accent2: "#80d0ff", text: "#f2f6ff" },
+    { name: "VisionOS Glass",  bg: "#101216", card: "#1b1e25", accent: "#eef3ff", accent2: "#b8c7e0", text: "#f6f8fc" },
+    { name: "Steam Deck",      bg: "#0d1219", card: "#17202c", accent: "#4db8ff", accent2: "#2ce0c8", text: "#edf4fc" },
     { name: "Raven Crimson",   bg: "#090507", card: "#140b0e", accent: "#ff4d5a", accent2: "#ff8a3d", text: "#f7ecee" },
     { name: "Cyberpunk Neon",  bg: "#070512", card: "#110c24", accent: "#22f3ff", accent2: "#ff3ea5", text: "#f3ecff" },
     { name: "Tactical Amber",  bg: "#090703", card: "#141008", accent: "#ffb020", accent2: "#ff7b00", text: "#f9f1df" },

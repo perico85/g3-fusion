@@ -3,9 +3,9 @@
   "sdk": "^1.6.0",
   "id": "themes",
   "name": "UI Themes",
-  "version": "1.0.0",
-  "summary": "Customize the goggles' mod console, menus and dialogs with 8 OLED color themes and corner styles.",
-  "description": "Themes the goggles' mod console, Settings, Logs, Analog channel screens and dialogs in real time through the tinkerglass UI palette and style engine (TG_PALETTE_VERSION_STYLED). Pick from Fusion Emerald, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (beveled 3D panels, checkboxes and trackbars), or stock Tinkerglass, plus an optional corner & bevel override. Applies immediately without restarting the goggles and supports both DJI Goggles 3 and DJI Goggles N3.",
+  "version": "1.1.0",
+  "summary": "14 live OLED UI themes (Material You, Antigravity, macOS, PlayStation PS5, VisionOS, Steam Deck, Fusion, Raven, Retro 95...) + corner styles.",
+  "description": "Themes the goggles' mod console, Settings, Logs, Analog channel screens and dialogs in real time through the tinkerglass UI palette and style engine (TG_PALETTE_VERSION_STYLED). Choose from 14 curated palettes — Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (beveled 3D panels, checkboxes and trackbars), or stock Tinkerglass — plus corner & bevel overrides. Applies live without restarting on both DJI Goggles 3 and DJI Goggles N3.",
   "authors": [
     { "name": "G3 Fusion" }
   ],
@@ -30,6 +30,12 @@
       "default": "Fusion Emerald",
       "options": [
         "Fusion Emerald",
+        "Material You",
+        "Antigravity",
+        "macOS Sequoia",
+        "PlayStation PS5",
+        "VisionOS Glass",
+        "Steam Deck",
         "Raven Crimson",
         "Cyberpunk Neon",
         "Tactical Amber",
@@ -39,7 +45,7 @@
         "Tinkerglass"
       ],
       "live": true,
-      "help": "Changes the color palette and styling of all tinkerglass menus and dialogs on the goggles immediately."
+      "help": "Changes the color palette and styling of all console menus and dialogs on the goggles immediately."
     },
     "shape": {
       "type": "enum",
