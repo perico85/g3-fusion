@@ -21,6 +21,8 @@
     { id: "spec", file: "showcase/07-spectrum.webp", theme: "Tactical Amber", titleKey: "sc_s7_title", descKey: "sc_s7_desc" },
     { id: "media", file: "showcase/08-media.webp", theme: "VisionOS Glass", titleKey: "sc_s8_title", descKey: "sc_s8_desc" },
     { id: "sys", file: "showcase/09-system.webp", theme: "Steam Deck", titleKey: "sc_s9_title", descKey: "sc_s9_desc" },
+    { id: "osmo", file: "showcase/osmo_action_ble.png", theme: "Osmo BLE 5.0", titleKey: "sc_s10_title", descKey: "sc_s10_desc" },
+    { id: "gest", file: "showcase/head_gestures_osmo.png", theme: "100 Hz IMU", titleKey: "sc_s11_title", descKey: "sc_s11_desc" },
   ];
 
   let viewMode = $state<"video" | "gallery">("video");
