@@ -19,7 +19,7 @@ const ES: Record<string, ModuleGuide> = {
     controls: "Joystick ARRIBA/ABAJO navega · IZQUIERDA/DERECHA cambia valor · OK lanza/edita · BACK vuelve al rail o sale a DJI.",
   },
   analog: {
-    how: "Receptor analógico 5.8 GHz unificado que fusiona en un solo módulo lo mejor de Tinkerglass y Raven: hooks Sparrow2 abiertos, combinador de 4 antenas M2M4 + covarianza 4×4 (en CP y ARM64), declicker híbrido en 2 etapas (+15.38 dB en clics+impulsos), SmartColor + burst flywheel (0 % líneas grises), PQ adaptativo por SNR, Auto NTSC 0/7.5 IRE y reloj fraccional media0_pll sin parpadeos.",
+    how: "Receptor analógico 5.8 GHz unificado que fusiona en un solo módulo lo mejor de Tinkerglass y Raven: hooks Sparrow2 abiertos, combinador de 4 antenas M2M4 + covarianza 4×4 (en CP y ARM64, con escalado común de ganancia y guarda anti-antena muerta), declicker híbrido en 2 etapas, SmartColor + burst flywheel, PQ adaptativo por SNR, Auto NTSC 0/7.5 IRE, reloj fraccional media0_pll, reajuste DVR ±3 % inmune al reloj y registrador CSV de vuelo en microSD (/G3FUSION/*.CSV emparejado con cada DJI_nnnn.MOV).",
     steps: [
       "En las gafas ve a Estado → Cambiar aeronave → elige ANALOG (la primera vez escanea la banda ~13 s y ordena canales por señal).",
       "Empuja el joystick hacia ARRIBA sobre el vídeo analógico para abrir la barra rápida (banda, canal, frecuencia, señal y nuevo escaneo).",
@@ -58,8 +58,17 @@ const ES: Record<string, ModuleGuide> = {
     controls: "Configura en vivo modo de disparo (Double / Hold 0.6s / Single), ángulo (25°–50°) y acciones (HUD, DVR, Quick Mute, Real View solo desarmado, Consola solo desarmado).",
     note: "Desactívalo en el menú antes de usar el Head Tracking nativo del DJI Avata 2.",
   },
+  realview_wide: {
+    how: "Amplía el campo de visión de las cámaras frontales Real View de las Goggles 3 cambiando el sensor a lectura binned 2×2 de ancho completo (de ~39°×22° de serie a ~54°×43° reales centrados y sin parpadeo).",
+    steps: [
+      "Instala el módulo Real View Wide y abre Más → G3 Fusion → Mods → Real View wide.",
+      "Cambia el ajuste Real View de 'stock' a 'wide' (el servicio de cámara se reinicia automáticamente en memoria en ~2 s).",
+      "Abre Real View (doble toque en las gafas o gesto de cabeza) para ver el campo de visión ampliado.",
+    ],
+    controls: "100 % en memoria: volver a 'stock', parar los mods o reiniciar las gafas devuelve el Real View original.",
+  },
   themes: {
-    how: "Motor de paletas y estilos de widgets en tiempo real (TG_PALETTE_VERSION_STYLED) para la consola de G3 Fusion, Boot Launcher, registros y selectores en Goggles 3 y N3.",
+    how: "Motor de paletas y estilos de widgets en tiempo real (TG_PALETTE_VERSION_STYLED) para la consola de G3 Fusion, Boot Launcher, registros y selectores en Goggles 3 y N3 — y ahora también recolorea en vivo los menús nativos DJI EW11 en Goggles 3 (ajuste 'Theme DJI stock menus').",
     steps: [
       "Elige entre 14 interfaces: Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (paneles 3D biselados) y Tinkerglass.",
       "Cambialo al instante desde el panel web en el navegador o directamente en las gafas (Boot Launcher → Personalize o More → G3 Fusion → Mods → UI Themes).",
@@ -166,8 +175,17 @@ const EN: Record<string, ModuleGuide> = {
     controls: "Live settings for trigger mode (Double / Hold 0.6s / Single), threshold angle (25°–50°), Quick Mute, Real View (disarmed only), and Open Console (disarmed only).",
     note: "Toggle off before using DJI Avata 2 native Head Tracking.",
   },
+  realview_wide: {
+    how: "Expands the Goggles 3 front passthrough cameras from DJI's cropped ~39°×22° center window to a full-width 2×2 binned ~54°×43° Real View with centered display crop and zero flicker.",
+    steps: [
+      "Install Real View Wide and open More → G3 Fusion → Mods → Real View wide.",
+      "Switch the Real View setting from 'stock' to 'wide' (restarts the camera service in memory cleanly).",
+      "Open Real View via double-tap or Head Gestures to see the wider field of view.",
+    ],
+    controls: "100% in-memory: switching back to 'stock', stopping mods, or power-cycling restores stock Real View.",
+  },
   themes: {
-    how: "Live OLED UI color palette & widget shape engine (TG_PALETTE_VERSION_STYLED) for G3 Fusion Console, Boot Launcher, Logs, and menus on Goggles 3 & N3.",
+    how: "Live OLED UI color palette & widget shape engine (TG_PALETTE_VERSION_STYLED) for G3 Fusion Console, Boot Launcher, Logs, and menus on Goggles 3 & N3 — plus live EW11 native DJI stock menu theming on Goggles 3 ('Theme DJI stock menus' toggle).",
     steps: [
       "Pick from 14 interfaces: Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (3D bevels), and stock Tinkerglass.",
       "Switch live from the browser Web Panel or directly on the goggles (Boot Launcher → Personalize).",

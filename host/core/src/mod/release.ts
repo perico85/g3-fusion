@@ -237,10 +237,20 @@ function unzipBounded(zip: Uint8Array, maxBytes: number): { raw: Record<string, 
   return { raw, names };
 }
 
+const SDK_MAX = 0x7fff_ffff;
+const parseSdk = (s: string): [number, number, number] | null => {
+  if (s.length > 63 || !/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(s)) return null;
+  const parts = s.split(".").map(Number) as [number, number, number];
+  return parts.every((n) => n <= SDK_MAX) ? parts : null;
+};
+
 /** Whether a release built with SDK `release` loads with this app's SDK `app`: the loader's rule, same
- *  major and no newer than the app (docs/mods.md, "Version compatibility"). */
+ *  major and no newer than the app (docs/mods.md, "Version compatibility"), with 32-bit int bounds
+ *  matching device/runtime/tgd/index.c sdk_fits(). */
 export function sdkCompatible(release: string, app: string = device.sdk): boolean {
-  return valid(release) === release && valid(app) === app && major(release) === major(app) && lte(release, app);
+  const r = parseSdk(release), a = parseSdk(app);
+  if (!r || !a || r[0] !== a[0]) return false;
+  return r[1] !== a[1] ? r[1] < a[1] : r[2] <= a[2];
 }
 
 /** A release this host cannot load: built with an incompatible SDK, or a release.json or manifest that this host's

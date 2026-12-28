@@ -2,9 +2,9 @@
   "schema": 3,
   "id": "twotoz_analog",
   "name": "Raven Analog",
-  "version": "0.2.0",
-  "summary": "QuadFusion 5.8 GHz analog receiver with phase-impulse declicker, IQ channel filter, and SmartColor.",
-  "description": "G3 Fusion enhanced Raven QuadFusion analog receiver for DJI Goggles 3 (fw 01.00.1600): adds phase-impulse FM click suppression, steady black level, 5-tap pre-discriminator IQ channel filter, hardware fsqrt SmartColor, and 2.4 GHz GFSK silencing during analog mode. One analog mod at a time is recommended; select Raven Analog in Select Aircraft to start.",
+  "version": "0.2.1",
+  "summary": "Raven v0.1.16-fusion QuadFusion 5.8 GHz analog receiver with SD CSV Flight Logger, MOV retiming, and SmartColor.",
+  "description": "G3 Fusion enhanced Raven v0.1.16 QuadFusion analog receiver for DJI Goggles 3 (fw 01.00.1600): includes Raven's non-blocking SD CSV Flight Logger paired with DJI DVR recordings, clock-rollback-safe +/-3% MOV playback-speed retiming, joint-reference 4x4 QuadFusion combining, phase-impulse FM click suppression, steady black level, 5-tap pre-discriminator IQ channel filter, hardware fsqrt SmartColor, and 2.4 GHz GFSK silencing during analog mode. One analog mod at a time is recommended; select Raven Analog in Select Aircraft to start.",
   "authors": [
     "Twotoz"
   ],

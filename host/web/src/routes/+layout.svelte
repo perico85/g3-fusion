@@ -28,8 +28,8 @@
     const stopTheme = theme.start();
     updates.idle = () => !app.g && !app.busy;
     updates.busy = () => !!app.busy;
-    void updates.start();
-    return stopTheme;
+    const stopUpdates = updates.start();
+    return () => { stopTheme(); stopUpdates(); };
   });
 
   const LEAVABLE = ["Connecting", "Reconnecting"];

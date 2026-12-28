@@ -14,6 +14,7 @@ test("modIcon maps known first-party mod IDs and falls back to puzzle", () => {
   assert.equal(modIcon("network"), "wifi");
   assert.equal(modIcon("screencast"), "cast");
   assert.equal(modIcon("aircraft_list"), "plane");
+  assert.equal(modIcon("realview_wide"), "goggles");
   assert.equal(modIcon("unknown_mod"), "puzzle");
   assert.equal(modIcon("constructor"), "puzzle");
   assert.equal(modIcon("toString"), "puzzle");

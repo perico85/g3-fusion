@@ -91,3 +91,15 @@ test("shape overrides work cleanly for every theme", () => {
   assert.equal(Number(rounded[4]), 0);
   assert.equal(Number(rounded[5]), 0);
 });
+
+test("EW11 stock DJI menu hooks recolor live across themes and restore original when stock_menus=0", () => {
+  const ewBin = join(TMP, "ew11_driver");
+  execFileSync("cc", [
+    "-O1", "-Wall", "-Wextra", "-Werror", "-std=gnu11",
+    "-I", SDK, "-I", resolve(HERE, "../gen"),
+    "-o", ewBin, resolve(HERE, "ew11_driver.c"),
+    "-ldl", "-lpthread",
+  ]);
+  const out = execFileSync(ewBin, { encoding: "utf8" }).trim();
+  assert.equal(out, "themes ew11 OK");
+});

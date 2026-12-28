@@ -8,6 +8,7 @@
 
 void record_start(const tg_host *host);         /* after the build check */
 int record_runs(void);                          /* any thread */
+int record_rolling(void);                       /* the recorder really records, not just starting */
 int record_press(int trigger, int long_press);  /* any thread, while analog; 0: not ours */
 #define RECORD_BY_QUICK_BAR 1
 /* Entry worker, every round: what runs when analog ends is stopped, and a recording of ours that is over gets its frame

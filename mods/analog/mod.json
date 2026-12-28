@@ -3,9 +3,9 @@
   "sdk": "^1.0.0",
   "id": "analog",
   "name": "Analog FPV — G3 Fusion",
-  "version": "0.4.0",
-  "summary": "Unified 5.8 GHz analog receiver combining Tinkerglass & Raven DSP on the goggles' own radio.",
-  "description": "Unified G3 Fusion analog receiver merging Tinkerglass's open-source Sparrow2 hooks, 7-tap I/Q channel filter, 2-line NEON comb filter, OSD-aware cubic scaler and beam-chasing with Raven's M2M4 4x4 covariance 4-antenna combiner, continuous fractional media0_pll panel trim, peak-memory anti-hunting FastGain, SmartColor + 2nd-order burst flywheel, dual-stage Hybrid click/impulse suppression, SNR-adaptive noise filter (PQ), and automatic 0/7.5 IRE NTSC black setup. ANALOG is one more aircraft in Select Aircraft. Beta: Goggles 3 firmware 01.00.1600 only.",
+  "version": "0.5.0",
+  "summary": "Unified 5.8 GHz analog receiver combining Tinkerglass & Raven DSP + SD flight telemetry logger on the goggles' own radio.",
+  "description": "Unified G3 Fusion analog receiver merging Tinkerglass's open-source Sparrow2 hooks, 7-tap I/Q channel filter, 2-line NEON comb filter, OSD-aware cubic scaler and beam-chasing with Raven's M2M4 4x4 covariance 4-antenna combiner (with common gain-step scaling and dead-antenna guard), continuous fractional media0_pll panel trim, peak-memory anti-hunting FastGain, SmartColor + 2nd-order burst flywheel, dual-stage Hybrid click/impulse suppression, SNR-adaptive noise filter (PQ), automatic 0/7.5 IRE NTSC black setup, clock-rollback-safe +/-3% DVR retiming, and non-blocking SD CSV flight logger (/G3FUSION/*.CSV paired with DJI DVR clips). ANALOG is one more aircraft in Select Aircraft. Beta: Goggles 3 firmware 01.00.1600 only.",
   "authors": [
     { "name": "MacieGx", "github": "https://github.com/MacieGx" },
     { "name": "Twotoz (Raven / C5VRX)", "github": "https://github.com/raven-analog/raven" },
@@ -30,7 +30,8 @@
     "ignores the double tap for DJI's camera view while analog is on, and closes the view before analog starts",
     "adds an Analog FPV page to the tinkerglass console's Mods, the channel list first, and a row on its Home",
     "takes the joystick pushed up over the analog picture for a quick bar of band, channel, frequency and signal",
-    "shows a reception HUD of antennas, signal bars and channel over the analog picture, through core.display's overlay card"
+    "shows a reception HUD of antennas, signal bars and channel over the analog picture, through core.display's overlay card",
+    "writes non-blocking 1 Hz RF/SNR/DVR flight telemetry CSV logs to the SD card (/G3FUSION/FUSION_*.CSV) paired with active DJI_nnnn.MOV recordings"
   ],
   "assets": ["assets/icon.rgba", "assets/tile.rgba"],
   "build": {

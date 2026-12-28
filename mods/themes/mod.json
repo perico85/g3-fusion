@@ -3,9 +3,9 @@
   "sdk": "^1.6.0",
   "id": "themes",
   "name": "UI Themes",
-  "version": "1.1.0",
-  "summary": "14 live OLED UI themes (Material You, Antigravity, macOS, PlayStation PS5, VisionOS, Steam Deck, Fusion, Raven, Retro 95...) + corner styles.",
-  "description": "Themes the goggles' mod console, Settings, Logs, Analog channel screens and dialogs in real time through the tinkerglass UI palette and style engine (TG_PALETTE_VERSION_STYLED). Choose from 14 curated palettes — Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (beveled 3D panels, checkboxes and trackbars), or stock Tinkerglass — plus corner & bevel overrides. Applies live without restarting on both DJI Goggles 3 and DJI Goggles N3.",
+  "version": "1.2.0",
+  "summary": "14 live OLED UI themes (Material You, Antigravity, macOS, PlayStation PS5, VisionOS, Steam Deck, Fusion, Raven, Retro 95...) for G3 Fusion & stock DJI EW11 menus.",
+  "description": "Themes both the goggles' mod console (Boot Launcher, Settings, Logs, Analog, Cinema Player) AND DJI Goggles 3 native stock menus (Embedded Wizard 11) in real time in memory. Choose from 14 curated OLED palettes — Fusion Emerald, Material You, Antigravity, macOS Sequoia, PlayStation PS5, VisionOS Glass, Steam Deck, Raven Crimson, Cyberpunk Neon, Tactical Amber, OLED Pure Black, Arctic Blue, Retro 95 (beveled 3D panels, checkboxes and trackbars), or stock Tinkerglass — plus corner & bevel overrides and a live toggle for stock DJI menus. Works on DJI Goggles 3 (full console + stock EW11) and DJI Goggles N3 (console).",
   "authors": [
     { "name": "G3 Fusion" }
   ],
@@ -14,7 +14,8 @@
   "maturity": "stable",
   "default": true,
   "capabilities": [
-    "writes the live UI palette and widget style file under run/ui/palette"
+    "writes the live UI palette and widget style file under run/ui/palette",
+    "recolors stock DJI Goggles 3 menus (Embedded Wizard 11) live in memory"
   ],
   "build": {
     "preload": {
@@ -59,6 +60,13 @@
       ],
       "live": true,
       "help": "Override corner radius and widget controls: Rounded (modern soft), Sharp (crisp HUD corners), or Retro bevel (classic 3D beveled borders, checkboxes and trackbars)."
+    },
+    "stock_menus": {
+      "type": "bool",
+      "label": "Theme DJI stock menus",
+      "default": true,
+      "live": true,
+      "help": "Also recolor DJI Goggles 3 native menus (Embedded Wizard 11) live in RAM to match the selected theme. Turn off to keep DJI's original stock menu colors."
     }
   },
   "web": {

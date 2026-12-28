@@ -32,6 +32,7 @@
 #include <time.h>
 #include <unistd.h>
 
+#include "dcim.h"
 #include "movtime.h"
 #include "record.h"
 #include "stock_ui.h"
@@ -131,18 +132,24 @@ static struct {
     int standard;                       /* RECORD_NTSC, RECORD_PAL or 0, from the worker */
 } F;
 static double g_field;                  /* worker only */
-static char g_last[64];                 /* worker only: the last file retimed (or left as it was) */
+static char g_last[DCIM_NAME];          /* worker only: the last file seen before a recording or retimed */
+static int g_last_look, g_last_wait;    /* worker only: refresh g_last when idle */
 static const char *g_dcim = TG_RECORD_DCIM;
 
 static int64_t now_ns(clockid_t c) { struct timespec t; clock_gettime(c, &t); return (int64_t)t.tv_sec * 1000000000 + t.tv_nsec; }
 #define F_GET(x) __atomic_load_n(&(x), __ATOMIC_ACQUIRE)
 #define F_SET(x, v) __atomic_store_n(&(x), (v), __ATOMIC_RELEASE)
 
+/* The time between a recording's frames: a whole number of fields within the start/stop slack, or for long
+ * recordings (where a ~0.24% recorder rate offset exceeds the fixed slack) wall/frames up to +/-3% either way. */
 double record_period(double wall, unsigned frames, double field)
 {
     if (frames < TG_RECORD_MIN_FRAMES || !(field > 0) || !(wall > 0)) return 0;
-    for (int k = 1; k <= 4; k++)        /* min_frames keeps two whole numbers further apart than the slack */
-        if (fabs(wall - frames * k * field) * 1e3 <= TG_RECORD_SLACK_MS) return k * field;
+    for (int k = 1; k <= 4; k++) {      /* min_frames keeps two whole numbers further apart than the slack */
+        const double off = fabs(wall - frames * k * field);
+        if (off * 1e3 <= TG_RECORD_SLACK_MS) return k * field;
+        if (off <= wall * 0.03) return wall / frames;
+    }
     return 0;
 }
 
@@ -155,6 +162,7 @@ int record_wanted(int trigger, int long_press, int running)
 
 static int state(void) { return R.get ? R.state(R.get()) : IDLE; }
 int record_runs(void) { int s = state(); return s == STARTING || s == RECORDING; }
+int record_rolling(void) { return state() == RECORDING; }
 
 /* The worker gives DJI's rate back while the recorder is idle and no start of ours waits; the press thread sets the
  * camera's before its start, so a session ended outside a recording of ours leaves O4 its own rate */
@@ -205,8 +213,8 @@ void _ZN11GlassCoolie27handleRecordCaptureKeyEventEbh(void *self, _Bool long_pre
     if (!record_press(trigger, long_press) && real) real(self, long_press, trigger);
 }
 
-/* DJI's files of this recording: written since it began (mtime a second early: the file system's grain), named after
- * the last one retimed, which its own rewrite made new again. -1: more than we take */
+/* DJI's files of this recording: ordered by name after g_last (clock-rollback safe: DJI's clock can jump
+ * backwards on boot), falling back to mtime >= from - 1 only when g_last has no baseline yet. -1: more than we take */
 static int ours(char paths[][560], char names[][64], time_t from)
 {
     int n = 0;
@@ -225,7 +233,12 @@ static int ours(char paths[][560], char names[][64], time_t from)
                 strcmp(e->d_name + l - ls, TG_RECORD_SUFFIX)) continue;
             snprintf(name, sizeof name, "%.23s/%.39s", d->d_name, e->d_name);
             snprintf(path, sizeof path, "%s/%s", dir, e->d_name);
-            if (stat(path, &st) || !S_ISREG(st.st_mode) || st.st_mtime < from - 1 || (g_last[0] && strcmp(name, g_last) <= 0)) continue;
+            if (stat(path, &st) || !S_ISREG(st.st_mode)) continue;
+            if (g_last[0]) {
+                if (strcmp(name, g_last) <= 0) continue;
+            } else if (st.st_mtime < from - 1) {
+                continue;
+            }
             if (n == REC_FILES_MAX) { n = -1; break; }
             memcpy(paths[n], path, sizeof path); memcpy(names[n], name, sizeof name); n++;
         }
@@ -277,15 +290,33 @@ static void retime_step(void *rm)
     if (!F_GET(F.seen)) { if (t - t0 > TG_RECORD_SETTLE_MS * 1000000LL) F_SET(F.armed, 0); return; }   /* it never began */
     if (!t1) F_SET(F.t1, t);            /* DJI stopped it: a full card */
     const int64_t end = F_GET(F.t1);
-    if (retime((double)(end - t0) / 1e9)) F_SET(F.armed, 0);
+    if (retime((double)(end - t0) / 1e9)) { F_SET(F.armed, 0); g_last_look = 1; g_last_wait = 0; }
     else if (t - end > TG_RECORD_SETTLE_MS * 1000000LL) {
         TG_LOG(H, TG_WARN, "recording: no file of it to read in %d s: times left as they are", TG_RECORD_SETTLE_MS / 1000);
         F_SET(F.armed, 0);
+        g_last_look = 1;
+        g_last_wait = 0;
     }
+}
+
+/* Baseline the last existing DCIM filename while idle so the next recording is matched purely by name. */
+static void last_file_step(void *rm, int analog)
+{
+    if (!analog || !g_last_look || F_GET(F.armed) || F_GET(F.pending) || state_of(rm) != IDLE) return;
+    if (g_last_wait-- > 0) return;
+    char last[DCIM_NAME] = "";
+    const int n = dcim_list(g_dcim, "", NULL, 0, last);
+    if (F_GET(F.armed) || F_GET(F.pending)) return;
+    if (n < 0) { g_last_wait = 20; return; }    /* no card yet: retry in 5 s */
+    if (last[0]) memcpy(g_last, last, sizeof g_last);
+    g_last_look = 0;
 }
 
 void record_step(int analog, const char *status)
 {
+    static int was_analog;
+    if (analog && !was_analog) { g_last_look = 1; g_last_wait = 0; }
+    was_analog = analog;
     void *rm = manager();
     const char *standard = status ? strstr(status, "\nstandard=") : NULL;
     const int pal = standard && !strncmp(standard, "\nstandard=PAL\n", 14);
@@ -294,6 +325,7 @@ void record_step(int analog, const char *status)
     F_SET(F.standard, analog && standard ? (pal ? RECORD_PAL : RECORD_NTSC) : 0);
     if (rm) rate_step(rm);
     if (rm && F_GET(F.armed)) retime_step(rm);
+    if (rm) last_file_step(rm, analog);
     if (analog || !g_ours) return;
     g_ours = 0;
     if (!record_runs()) return;

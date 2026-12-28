@@ -259,6 +259,50 @@ int main(void)
         CHECK(abs(diff) < 18);
     }
 
+    /* ---- dead/stuck antenna guard: constant DC rail on ant 0 must get zero weight against live ant 1 ---- */
+    {
+        for (int k = 0; k < N; k++) {
+            const double phi = k * step * (6.283185307179586 / 256.0);
+            int8_t s[8];
+            s[0] = 90; s[1] = -70; /* stuck DC rail: constant envelope would fool raw M2M4 */
+            s[2] = clamp8(30.0 * cos(phi + 0.5) + 4.0 * grand());
+            s[3] = clamp8(30.0 * sin(phi + 0.5) + 4.0 * grand());
+            s[4] = clamp8(8.0 * grand()); s[5] = clamp8(8.0 * grand());
+            s[6] = clamp8(8.0 * grand()); s[7] = clamp8(8.0 * grand());
+            buf[2 * k] = pack4(s[0], s[1], s[2], s[3]);
+            buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
+        }
+        cp_mrc4_reset(&m);
+        (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
+        CHECK(m.W[0] == 0 && m.W[1] == 0 && hypot(m.W[2], m.W[3]) > 80.0);
+        CHECK(tone_rms(phases(out_cp, N), N, step) < 7.0);
+    }
+
+    /* ---- common gain step down: noise floor scales down across all 4 chains immediately ---- */
+    {
+        cp_mrc4_reset(&m);
+        for (int blk = 0; blk < 2; blk++) {
+            const double sc = blk == 0 ? 1.0 : 0.25; /* -12 dB front-end AGC gain drop */
+            for (int k = 0; k < N; k++) {
+                const double phi = (blk * N + k) * step * (6.283185307179586 / 256.0);
+                int8_t s[8];
+                s[0] = clamp8(sc * (80.0 * cos(phi) + 8.0 * grand()));
+                s[1] = clamp8(sc * (80.0 * sin(phi) + 8.0 * grand()));
+                s[2] = clamp8(sc * (80.0 * cos(phi + 0.8) + 8.0 * grand()));
+                s[3] = clamp8(sc * (80.0 * sin(phi + 0.8) + 8.0 * grand()));
+                s[4] = clamp8(sc * (40.0 * grand())); s[5] = clamp8(sc * (40.0 * grand()));
+                s[6] = clamp8(sc * (40.0 * grand())); s[7] = clamp8(sc * (40.0 * grand()));
+                buf[2 * k] = pack4(s[0], s[1], s[2], s[3]);
+                buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
+            }
+            (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
+        }
+        /* Even on the very first block after the -12 dB gain drop, clean ants 0+1 must beat noise ants 2+3 */
+        const double w_good = hypot(m.W[0], m.W[1]) + hypot(m.W[2], m.W[3]);
+        const double w_bad = hypot(m.W[4], m.W[5]) + hypot(m.W[6], m.W[7]);
+        CHECK(w_good > w_bad * 3.0 && tone_rms(phases(out_cp, N), N, step) < 5.0);
+    }
+
     if (fails) return 1;
     printf("cp_mrc4: ok (4-ant gain %.2f dB)\n", gain_db);
     return 0;

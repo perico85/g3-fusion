@@ -117,12 +117,17 @@ static void weights(mrc4_t *m, const int8_t *s, int n, int8_t W[8], int16_t b[2]
     int step = n / MAX_PROBES;
     if (step < 16) step = 16;
 
+    uint32_t moved[4] = { 0u, 0u, 0u, 0u };
+    int8_t prev_i[4] = { 0, 0, 0, 0 }, prev_q[4] = { 0, 0, 0, 0 };
     for (int k = 0; k < n && np < MAX_PROBES; k += step, np++) {
         const int8_t *x = s + 8 * k;
         for (int a = 0; a < 4; a++) {
             const int32_t I = x[2 * a], Q = x[2 * a + 1];
             pi[np][a] = (int8_t)I;
             pq[np][a] = (int8_t)Q;
+            if (np > 0u && ((int8_t)I != prev_i[a] || (int8_t)Q != prev_q[a])) moved[a]++;
+            prev_i[a] = (int8_t)I;
+            prev_q[a] = (int8_t)Q;
             const uint32_t e = (uint32_t)(I * I + Q * Q);
             raw_p[a] += e;
             const uint32_t ev = e >> 4;
@@ -132,28 +137,49 @@ static void weights(mrc4_t *m, const int8_t *s, int n, int8_t W[8], int16_t b[2]
     }
     if (np == 0u) np = 1u;
 
+    /* Dead/stuck-antenna guard: zero constant-DC chains when any other chain is live */
+    uint32_t live_mask = 0u;
+    for (int a = 0; a < 4; a++) if (moved[a] >= np / 3u) live_mask |= 1u << a;
+    if (live_mask && live_mask != 0x0fu) {
+        for (int a = 0; a < 4; a++) {
+            if (live_mask & (1u << a)) continue;
+            for (uint32_t k = 0; k < np; k++) { pi[k][a] = 0; pq[k][a] = 0; }
+            raw_p[a] = 0u; sum_e[a] = 0u; sum_e2[a] = 0u; m->noise[a] = 0u;
+        }
+    }
+
     /* Maintain m->p[] smoothed antenna power for HUD bars (scaled as ~256 probes) */
     for (int a = 0; a < 4; a++) {
         const float p = (float)raw_p[a] * (256.0f / (float)np);
         m->p[a] = m->have ? m->p[a] + SUM_K * (p - m->p[a]) : p;
     }
 
-    /* M2M4 per-antenna signal vs noise estimation */
-    uint32_t sig[4], recip[4], gain[4];
-    int ref = 0;
-    uint32_t best_q = 0u;
+    /* M2M4 per-antenna signal vs noise estimation with shared gain-step noise down-scaling */
+    uint32_t m2_arr[4], fresh_arr[4];
+    uint32_t common = 65536u;
     for (int a = 0; a < 4; a++) {
         const uint32_t m2 = sum_e[a] / np;
         const uint32_t m4 = sum_e2[a] / np;
         const uint32_t disc = 2u * m2 * m2;
         uint32_t tone = disc > m4 ? mrc4_isqrt(disc - m4) : 0u;
         if (tone > m2) tone = m2;
-        const uint32_t fresh_n = m2 - tone;
-        uint32_t mean_n = fresh_n;
-        if (m->have && m->noise[a] > 0u) {
-            uint32_t old = m->noise[a];
+        m2_arr[a] = m2;
+        fresh_arr[a] = m2 - tone;
+        if (m->have && m2 > 0u && m->noise[a] > m2) {
+            const uint32_t ratio = (m2 << 16) / m->noise[a];
+            if (ratio < common) common = ratio;
+        }
+    }
+    uint32_t sig[4], recip[4], gain[4];
+    int ref = 0;
+    uint32_t best_q = 0u;
+    for (int a = 0; a < 4; a++) {
+        const uint32_t m2 = m2_arr[a];
+        uint32_t mean_n = fresh_arr[a];
+        if (m->have && m->noise[a] > 0u && m2 > 0u) {
+            uint32_t old = (m->noise[a] * common) >> 16;
             if (old > m2) old = m2;
-            mean_n = old - (old >> 2) + (fresh_n >> 2);
+            mean_n = old - (old >> 2) + (fresh_arr[a] >> 2);
         }
         m->noise[a] = mean_n ? mean_n : (m2 ? 1u : 0u);
         sig[a] = m2 > mean_n ? m2 - mean_n : 0u;

@@ -1,0 +1,22 @@
+{
+  "$comment": "Stock-UI EW11 recolor facts for zv902 1.0.1600 (build 10.00.67.17). Disabled at compile time on zv300 where offsets differ. Background bitmap offsets are relative to dladdr's image base in libew_gls.so.",
+  "theme_stock": {
+    "enabled": { "zv902": 1, "zv300": 0 },
+    "build_tested": "10.00.67.17",
+    "menu_background_offset": 111287296,
+    "menu_background_fill": 4061468440,
+    "menu_background_border": 4098049350,
+    "selection_background_offset": 111399824,
+    "selection_background_opacity": 179,
+    "selection_fill": 1711276032,
+    "clut_entries": 256,
+    "accent": 16763904,
+    "background": 1513239,
+    "dialog": 855309,
+    "surface": 3289650,
+    "muted": 7566195,
+    "toolbar": 2303270,
+    "rcnormal": 2302755,
+    "rcfocus": 1579032
+  }
+}

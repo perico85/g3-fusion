@@ -28,9 +28,13 @@ test("the web app uses one transport at a time, and only the goggles it is conne
         if (specifier === "./site.ts") return moduleUrl('export const SOURCE = "official", BUNDLES = {}, PREVIEW_PR = undefined;');
         if (specifier === "./update.svelte.ts") return moduleUrl('export const BUSY_LOCK = "test";');
         if (specifier === "./connection.svelte.ts") return moduleUrl("export const connection = {};");
-        if (specifier === "./webadb.ts") return moduleUrl(`export const WebAdbDevice = { connect: (...a) => globalThis.adbConnect(...a) };
-          export const grantedAdbDevice = async () => globalThis.adbGranted();
-          export const sameUsbDevice = (a, b) => a === b || (!!a.serialNumber && a.vendorId === b.vendorId && a.serialNumber === b.serialNumber);`);
+        if (specifier === "./webadb.ts") return moduleUrl(`export const sameUsbDevice = (a, b) => a === b || (!!a.serialNumber && a.vendorId === b.vendorId && a.serialNumber === b.serialNumber);
+          export const sameGoggles = (ds, expected) => !expected ? ds[0] : (ds.find((d) => d === expected) ?? (() => { const m = ds.filter((d) => sameUsbDevice(d, expected)); return m.length === 1 ? m[0] : undefined; })());
+          export const WebAdbDevice = { connect: (...a) => globalThis.adbConnect(...a) };
+          export const grantedAdbDevice = async (expected) => {
+            const d = globalThis.adbGranted();
+            return !d || !expected || sameUsbDevice(d, expected) ? d : undefined;
+          };`);
         if (specifier === "#core/adblink.ts") return moduleUrl("export const serverOf = () => ({}); export const connectAdb = async (dev) => dev.serve();");
         if (specifier === "#core/link.ts") return moduleUrl(`export * from ${JSON.stringify(linkUrl.href)};
           export const connectLink = async (usb, _role, _client, opts) => usb.connect(opts);`);
@@ -99,7 +103,10 @@ test("the web app uses one transport at a time, and only the goggles it is conne
   fx.adbConnect = async (_exact, usb) => { const d = new AdbFixture((usb as Usb | undefined) ?? b); adbs.push(d); return d; };
   fx.adbGranted = () => b;
   const asAdb = (fixture: AdbFixture) => fixture as unknown as WebAdbDevice;
-  Object.defineProperty(navigator, "usb", { configurable: true, value: { async getDevices() { return [b]; }, addEventListener() {} } });
+  /** the page's WebUSB connect/disconnect listeners, registered when the app is created */
+  const usbEvents: Record<string, (e: { device: unknown }) => void> = {};
+  Object.defineProperty(navigator, "usb", { configurable: true, value: { async getDevices() { return [b]; },
+    addEventListener(type: string, fn: (e: { device: unknown }) => void) { usbEvents[type] = fn; } } });
   t.after(() => Reflect.deleteProperty(navigator, "usb"));
   const { app } = await import("../src/lib/app.svelte.ts");
   app.bundle = {} as Bundle;
@@ -275,9 +282,10 @@ test("the web app uses one transport at a time, and only the goggles it is conne
     }
     const busy = new BusyUsb("busy");
     fx.adbConnect = async (_exact, usb) => { const d = new AdbFixture((usb as Usb | undefined) ?? b); adbs.push(d); return d; };
+    fx.adbGranted = () => busy;
     grant(busy);
     app.disconnected = false;
-    app.dev = asAdb(new AdbFixture(b));
+    app.dev = asAdb(new AdbFixture(busy));
     app.usb = busy as unknown as USBDevice;
     await (app as unknown as { releaseAdb(d: USBDevice): Promise<void> }).releaseAdb(busy as unknown as USBDevice);
     assert.match(app.linkBusy ?? "", /Both link interfaces of the goggles are in use/);
@@ -291,6 +299,7 @@ test("the web app uses one transport at a time, and only the goggles it is conne
     assert.equal(busy.connects, 2, "Reconnect tries the link once");
     assert.equal(app.dev, asAdb(adbs.at(-1)!), "still on ADB");
     await app.disconnect();
+    fx.adbGranted = () => b;
     grant(b);
   });
 
@@ -420,5 +429,119 @@ test("the web app uses one transport at a time, and only the goggles it is conne
     assert.equal(await asked, false);
     assert.equal(app.deviceQuestion, null);
     app.appOpen = false;
+  });
+
+  await t.test("lost goggles come back as they were; other goggles are a new Connect that forgets the old ones", { timeout: 2000 }, async () => {
+    const setFw = (fw: unknown) => (app as unknown as { setFw(fw: unknown): void }).setFw(fw);
+    const n3 = { platform: "zv300", version: "01.00.0900", status: "supported" };
+    const lose = (usb: Usb) => {
+      app.disconnected = false;
+      app.usb = usb as unknown as USBDevice;
+      setFw(n3);
+      app.screen = "install";
+      app.lost = true;
+    };
+    lose(b);
+    const again = new Usb("b");
+    grant(again);
+    usbEvents.connect({ device: again });
+    await idle();
+    for (let i = 0; i < 400 && app.lost; i++) await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual([app.lost, app.usb, app.fw, app.screen], [false, again, n3, "install"]);
+    await app.disconnect();
+
+    lose(a);
+    grant(b);
+    usbEvents.connect({ device: b });
+    await new Promise((r) => setTimeout(r, 1));
+    await idle();
+    assert.equal(app.usb, b);
+    assert.equal(app.g?.via, "usb");
+    assert.notEqual(app.fw?.platform, "zv300", "A's model and firmware are forgotten");
+    assert.equal(app.lost, false);
+
+    lose(a);
+    await app.reconnect();
+    assert.equal(app.usb, b);
+    assert.notEqual(app.fw?.platform, "zv300");
+    await app.disconnect();
+  });
+
+  await t.test("lost goggles are still waited for when others come up that need a click to connect", { timeout: 2000 }, async () => {
+    const adbGranted = fx.adbGranted;
+    const stock = { vendorId: 1, serialNumber: "c", configurations: [] };
+    try {
+      fx.adbGranted = () => undefined;
+      app.disconnected = false;
+      app.usb = b as unknown as USBDevice;
+      app.screen = "install";
+      app.lost = true;
+      grant(stock);
+      usbEvents.connect({ device: stock });
+      await new Promise((r) => setTimeout(r, 5));
+      await idle();
+      assert.deepEqual([app.lost, app.usb, app.screen, app.error], [true, b, "install", null]);
+      grant(stock, b);
+      usbEvents.connect({ device: b });
+      for (let i = 0; i < 100 && app.lost; i++) await new Promise((r) => setTimeout(r, 5));
+      assert.deepEqual([app.lost, app.g?.via, app.screen], [false, "usb", "install"]);
+    } finally {
+      fx.adbGranted = adbGranted;
+      await app.disconnect();
+      grant(b);
+    }
+  });
+
+  await t.test("a Disconnect while lost goggles are picked up wins, and a Connect right after it works", { timeout: 5000 }, async () => {
+    const adbConnect = fx.adbConnect;
+    const restore = () => (app as unknown as { restore(skipLink?: boolean): Promise<boolean> }).restore;
+    const lose = (usb: Usb) => { app.disconnected = false; app.usb = usb as unknown as USBDevice; app.lost = true; };
+    const released = () => assert.deepEqual([app.link, app.dev, app.g, app.usb, app.status, app.screen, open], [null, null, null, null, null, "start", 0]);
+    class SlowUsb extends Usb {
+      entered = Promise.withResolvers<void>();
+      resume = Promise.withResolvers<void>();
+      async connect() { this.entered.resolve(); await this.resume.promise; return super.connect(); }
+    }
+    open = 0; most = 0;
+    try {
+      const slow = new SlowUsb("b");
+      grant(slow);
+      lose(slow);
+      const overLink = restore().call(app);
+      await slow.entered.promise;
+      await app.disconnect();
+      slow.resume.resolve();
+      assert.equal(await overLink, false);
+      released();
+
+      grant(b);
+      const entered = Promise.withResolvers<void>(), resume = Promise.withResolvers<void>();
+      fx.adbConnect = async (_exact, usb) => { entered.resolve(); await resume.promise; return new AdbFixture(usb as Usb); };
+      lose(b);
+      const overAdb = restore().call(app, true);
+      await entered.promise;
+      await app.disconnect();
+      const connecting = app.connect();
+      resume.resolve();
+      assert.equal(await overAdb, false);
+      await connecting;
+      assert.deepEqual([app.g?.via, app.dev, open, most], ["usb", null, 1, 1], "only the new Connect holds the goggles");
+      await app.disconnect();
+
+      const asked = Promise.withResolvers<void>(), answer = Promise.withResolvers<void>();
+      fx.adbConnect = async (_exact, usb) => { asked.resolve(); await answer.promise; return new AdbFixture(usb as Usb); };
+      app.disconnected = false;
+      app.usb = b as unknown as USBDevice;
+      const forMarketplace = app.ensureGoggles();
+      await asked.promise;
+      await app.disconnect();
+      answer.resolve();
+      await forMarketplace;
+      released();
+    } finally {
+      fx.adbConnect = adbConnect;
+      await app.disconnect();
+      grant(b);
+    }
   });
 });

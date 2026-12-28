@@ -38,6 +38,14 @@ export interface EnableOpts {
   switchMs?: number;
 }
 
+/** Another program (an adb server, DJI Assistant 2, another tab) holds the goggles' USB interface. */
+export class UsbHeld extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UsbHeld";
+  }
+}
+
 export class UsbClaimError extends Error {
   readonly reason?: string;
   constructor(reason?: string) {

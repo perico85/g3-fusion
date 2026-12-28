@@ -26,6 +26,7 @@
 #include <unistd.h>
 #include "antenna.h"
 #include "fm_cvbs_demod.h"
+#include "flight_log.h"
 #include "settings.h"
 #include "load.h"
 #include "offset.h"
@@ -692,6 +693,49 @@ static int signal_db(int peak, int gain) {
 }
 
 static int g_video = 1;                 /* status()'s verdict; atomic */
+static int g_flog = -1;                 /* SD card CSV flight logger socket (flight_log.h) */
+
+static void flog_send(int mhz, const analog_settings_t *set) {
+    if (g_flog < 0) return;
+    static uint64_t prev_t, prev_lost;
+    const uint64_t now = now_us();
+    pthread_mutex_lock(&C.mu);
+    const int peak = g_peak[g_ant], gain = g_peak_gain[g_ant];
+    pthread_mutex_unlock(&C.mu);
+    float ap[4], sum = 0.0f;
+    for (int a = 0; a < 4; a++) { __atomic_load(&g_antnow[a], &ap[a], __ATOMIC_RELAXED); sum += ap[a]; }
+    radio_stats_t rs;
+    radio_stats(&rs);
+    uint16_t lost_bp = 0;
+    if (prev_t && now > prev_t) {
+        const double rate = RADIO_RATE * ((double)(now - prev_t) / 1e6);
+        const double bp = rate > 0.0 ? (double)(g_lost - prev_lost) * 10000.0 / rate : 0.0;
+        lost_bp = bp >= 10000.0 ? 10000u : bp <= 0.0 ? 0u : (uint16_t)lrint(bp);
+    }
+    prev_t = now;
+    prev_lost = g_lost;
+    struct fl_sample fs;
+    memset(&fs, 0, sizeof fs);
+    fs.mhz = mhz;
+    fs.signal_db = signal_db(peak, gain);
+    fs.gain_db = gain;
+    fs.snr_cdb = (int32_t)lrintf(D.pq.snr_db * 100.0f);
+    fs.clicks = D.pq.clicks_total;
+    fs.fields = g_fields;
+    fs.shown = g_out.shown;
+    fs.restarts = rs.restarts;
+    fs.lost_bp = lost_bp;
+    fs.lock = (uint8_t)__atomic_load_n(&g_video, __ATOMIC_RELAXED);
+    fs.std = (uint8_t)(D.out_h == 288 ? 2 : 1);
+    fs.bw_mhz = (uint8_t)((g_flags & IQP_F_BW(15)) == IQP_F_BW(5) ? 20 : 10);
+    for (int a = 0; a < 4; a++)
+        fs.ant[a] = sum > 0.0f ? (uint8_t)lrintf(ap[a] * 100.0f / sum) : 0u;
+    snprintf(fs.channel, sizeof fs.channel, "%.*s", (int)(sizeof fs.channel - 1), g_name);
+    snprintf(fs.settings, sizeof fs.settings, "bw=%u ant=%d shape=%s pq=%d sc=%d clk=%d setup=%d",
+             (unsigned)fs.bw_mhz, set->combine, shape_name(set->shape),
+             set->adaptive_pq, set->smart_color, set->click_filter, set->ntsc_setup);
+    flight_log_sample(g_flog, &fs);
+}
 
 /* For the HUD's thread, every 200 ms: the lines on time of the last second. Not the fields status() calls clear: a
  * transmitter that deviates far measures as noise with a clean picture */
@@ -869,6 +913,13 @@ int main(int argc, char **argv) {
         fprintf(stderr, "panel: fractional media0_pll trim enabled (+/-%.0f ppm)\n", G.trim.max_ppm);
     }
     if ((G.on = g_chase && screen_timing(&h, &v) == 0)) { G.p.h = h; G.p.v = v; }
+    if (!file && g_status) {
+        char dvr_path[300], setup[160];
+        beside_status(dvr_path, sizeof dvr_path, "dvr.rec");
+        snprintf(setup, sizeof setup, "g3-fusion-analog ch=%.*s mhz=%d shape=%s ant=%d cp=%d",
+                 16, g_name, mhz, shape_name(set.shape), set.combine, set.cp_offload);
+        g_flog = flight_log_start(dvr_path, setup);
+    }
     if (pthread_create(&pa, NULL, pacer, NULL) != 0) goto out;
     pacing = 1;
     if (pthread_create(&th, NULL, scaler, NULL) != 0) goto out;
@@ -928,7 +979,7 @@ int main(int argc, char **argv) {
         const uint64_t t = now_us();
         if (!g_status && t - last >= 2000000) { report((t - last) / 1e6); last = t; }
         if (g_status && t - last >= (g_fields < 60 ? 250000 : 1000000)) {
-            status(mhz); clock_keep(); last = t;
+            status(mhz); flog_send(mhz, &set); clock_keep(); last = t;
             /* the filters change at once; another bandwidth, antennas, shape or offload start again, which the service does */
             const int wide = set.wide, combine = set.combine, shape = set.shape, cp_off = set.cp_offload;
             if (__atomic_load_n(&g_set_read, __ATOMIC_ACQUIRE)) {
@@ -958,6 +1009,7 @@ out:
         pthread_mutex_lock(&G.mu); G.quit = 1; pthread_mutex_unlock(&G.mu);
         pthread_join(pa, NULL);
     }
+    if (g_flog >= 0) { close(g_flog); g_flog = -1; }
     pll_trim_close(&G.trim);
     hud_stop();
     later_stop();

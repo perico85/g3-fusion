@@ -219,6 +219,8 @@ int main(void)
     CHECK(record_period(100, 2400, ntsc) == 0, "2.5 fields a frame: no whole number");
     CHECK(record_period(100, 1000, ntsc) == 0, "6 fields a frame: not a rate of ours");
     CHECK(record_period(300, 8090, ntsc) == 0, "a tenth of the frames lost: left as DJI stamped them");
+    CHECK(fabs(record_period(900.0, 26900, ntsc) - 900.0 / 26900) < 1e-12, "15 min recording 0.27% short: wall/frames within 3%");
+    CHECK(fabs(record_period(900.0, 27050, ntsc) - 900.0 / 27050) < 1e-12, "15 min recording 0.28% long: wall/frames within 3%");
     CHECK(record_period(100, 3000, 0) == 0 && record_period(0, 3000, ntsc) == 0, "nothing known");
 
     /* ---- which files are this recording's: written since it began, after the last one retimed ---- */
@@ -240,6 +242,14 @@ int main(void)
         snprintf(g_last, sizeof g_last, "100MEDIA/DJI_0002.MOV");    /* 0002 retimed just now: its mtime is new again */
         n = ours(paths, names, start);
         CHECK(n == 1 && !strcmp(names[0], "100MEDIA/DJI_0003.MOV"), "a quick second recording: only its own file");
+        /* Clock rollback: 0003 stamped in the past still matches by name once g_last is known */
+        snprintf(f, sizeof f, "%s/DJI_0003.MOV", dir);
+        {
+            struct timespec old_ts[2] = { { start - 86400, 0 }, { start - 86400, 0 } };
+            utimensat(AT_FDCWD, f, old_ts, 0);
+        }
+        n = ours(paths, names, start);
+        CHECK(n == 1 && !strcmp(names[0], "100MEDIA/DJI_0003.MOV"), "clock rollback: matched by name after g_last");
         g_last[0] = 0;
         for (int i = 4; i <= 4 + REC_FILES_MAX; i++) {
             snprintf(f, sizeof f, "%s/DJI_%04d.MOV", dir, i);

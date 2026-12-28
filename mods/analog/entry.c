@@ -244,7 +244,7 @@ static int64_t wall_ms(void)
 static const tg_host *H;
 static char g_dir[96], g_cmd[192], g_conf[192], g_status[192];
 static char g_enter[192], g_menu[192], g_launch[192], g_leave[192];
-static char g_flying[192];
+static char g_flying[192], g_dvr[192];
 static char g_lock[192], g_radio[192], g_view[300], g_hook[300], g_out[300], g_home[300];
 
 /* One consumed press. Returns 0 on a clean decision, -1 when nothing should
@@ -442,6 +442,28 @@ static void no_signal(const char *status, char *out, size_t n)
  * left, in case it never does. */
 static int g_coming;
 
+/* <analog_dir>/dvr.rec: CLOCK_MONOTONIC in ms at which DJI's recorder started, for view/flight_log.h */
+static void dvr_step(int on)
+{
+    static int was = -1;            /* the first time also clears what an earlier run left */
+    const int now = on && record_rolling();
+    if (now == was) return;
+    if (now) {
+        char tmp[200];
+        struct timespec ts;
+        clock_gettime(CLOCK_MONOTONIC, &ts);
+        snprintf(tmp, sizeof tmp, "%s.tmp", g_dvr);
+        const int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+        if (fd < 0) return;
+        const int ok = dprintf(fd, "%lld\n", (long long)ts.tv_sec * 1000 + ts.tv_nsec / 1000000) > 0;
+        close(fd);
+        if (!ok || rename(tmp, g_dvr) < 0) return;
+    } else {
+        unlink(g_dvr);
+    }
+    was = now;
+}
+
 static void stock_ui_step(void)
 {
     char status[512], msg[STOCK_UI_MESSAGE] = "";
@@ -456,6 +478,7 @@ static void stock_ui_step(void)
     if (g_coming > 0) g_coming--;
     stock_ui_set(on || g_coming > 0, connecting, battery, msg);
     record_step(on, have ? status : NULL);
+    dvr_step(on);
 }
 
 static void home_step(void)
@@ -564,7 +587,9 @@ int analog_entry_start(const tg_host *host)
     snprintf(g_view, sizeof g_view, "%s/bin/analog_view", files);
     snprintf(g_hook, sizeof g_hook, "%s/assets/radio_hook.bin", files);
     snprintf(g_flying, sizeof g_flying, "%s/" FILES_FLYING, g_dir);
+    snprintf(g_dvr, sizeof g_dvr, "%s/dvr.rec", g_dir);
     unlink(g_flying);
+    unlink(g_dvr);
     unlink(g_leave);      /* a marker from a UI that died unclaimed is stale */
     pthread_t th;
     pthread_attr_t a;

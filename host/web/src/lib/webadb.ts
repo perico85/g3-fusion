@@ -9,7 +9,7 @@ import { device as contract, type FirmwareInfo } from "#core/contract.ts";
 import { parseRc, sleep, wrapRc, type Device, type ShellResult } from "#core/device.ts";
 import { usbStateBusy, type Pipe } from "#core/link.ts";
 import { connected } from "#core/selinux.ts";
-import { NoDeviceChosenError } from "#core/usb.ts";
+import { NoDeviceChosenError, UsbHeld } from "#core/usb.ts";
 
 const filters = [{ vendorId: contract.usb.vid }];
 
@@ -21,6 +21,15 @@ function manager() {
 
 export function sameUsbDevice(a: USBDevice, b: USBDevice): boolean {
   return a === b || (!!a.serialNumber && a.vendorId === b.vendorId && a.serialNumber === b.serialNumber);
+}
+
+/** Find the same goggles in `devices`: exact object match first, else unique vendorId+serialNumber match. */
+export function sameGoggles(devices: readonly USBDevice[], expected?: USBDevice): USBDevice | undefined {
+  if (!expected) return devices[0];
+  const same = devices.find((d) => d === expected);
+  if (same) return same;
+  const matches = devices.filter((d) => sameUsbDevice(d, expected));
+  return matches.length === 1 ? matches[0] : undefined;
 }
 
 export async function grantedAdbDevice(expected?: USBDevice): Promise<AdbDaemonWebUsbDevice | undefined> {
@@ -57,7 +66,7 @@ async function claim(d: AdbDaemonWebUsbDevice): Promise<AdbDaemonWebUsbConnectio
         continue;
       }
       if (e instanceof AdbDaemonWebUsbDevice.DeviceBusyError)
-        throw new NeedsUser("The goggles' ADB is in use by another program; close it, then Connect again:\n" +
+        throw new UsbHeld("The goggles' ADB is in use by another program; close it, then Connect again:\n" +
           "- DJI Assistant 2 (on a PC) or DJI Fly (on an Android phone)\n" +
           "- An adb server: run `adb kill-server` (Android Studio and scrcpy start one)\n" +
           "- Another tab or window with G3 Fusion");
@@ -136,7 +145,7 @@ export class WebAdbDevice implements Device {
         try { await connected(dev, platformHint); } catch (e) { await dev.close(); throw e; }
         return dev;
       } catch (e) {
-        if (!left || e instanceof NeedsUser) throw e;
+        if (!left || e instanceof NeedsUser || e instanceof UsbHeld) throw e;
         await d?.raw.close().catch(() => {});
         await sleep(1000);
         d = await grantedAdbDevice(known);   // a new USBDevice after they re-enumerated

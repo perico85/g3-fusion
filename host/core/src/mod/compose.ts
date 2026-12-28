@@ -3,7 +3,7 @@ import { device } from "../contract.ts";
 import type { GitHubRelease } from "../github-mod.ts";
 import { isCore } from "./manifest.ts";
 import type { ModReleaseIdentity } from "./identity.ts";
-import { readModRelease, type ModRelease } from "./release.ts";
+import { readModRelease, sdkCompatible, type ModRelease } from "./release.ts";
 import { modSource, sameModSource } from "./source.ts";
 
 function addPanelFiles(id: string, mod: ModRelease, files: Map<string, Uint8Array>, entries: FileEntry[]): void {
@@ -46,11 +46,16 @@ async function addMod(
   mods.push({ manifest: mod.meta.manifest, files: entries });
 }
 
+function fitsPlatform(mod: ModRelease, platform: Bundle): void {
+  if (!sdkCompatible(mod.meta.sdk, platform.meta.sdk))
+    throw new Error(`mod ${mod.meta.manifest.id} needs SDK ${mod.meta.sdk}, platform bundle has ${platform.meta.sdk}`);
+}
+
 /** Combine a platform bundle with independently verified, pinned releases. */
 export async function composeMods(platform: Bundle, releases: GitHubRelease[]): Promise<Bundle> {
   if (platform.meta.mods.some((m) => !isCore(m.manifest.id)))
     throw new Error("platform bundle contains non-core mods");
-  if (platform.meta.sdk !== device.sdk) throw new Error("unsupported platform SDK");
+  if (!sdkCompatible(platform.meta.sdk, device.sdk)) throw new Error("unsupported platform SDK");
   const mods: BundleMod[] = [...platform.meta.mods];
   const files = new Map(platform.files);
   const ids = new Set(mods.map((m) => m.manifest.id));
@@ -63,6 +68,7 @@ export async function composeMods(platform: Bundle, releases: GitHubRelease[]): 
     const digest = await sha256Hex(release.archive);
     if (digest !== release.digest) throw new Error("release archive digest changed");
     const mod = await readModRelease(release.archive, release.tag);
+    fitsPlatform(mod, platform);
     await addMod(mods, files, ids, mod, {
       source: source.url, tag: release.tag, releaseId: release.releaseId, assetId: release.assetId, sha256: digest,
     });
@@ -86,6 +92,7 @@ export async function composeLocalMods(bundle: Bundle, releases: LocalModRelease
   const ids = new Set(mods.map((mod) => mod.manifest.id));
   for (const { sha256, mod } of releases) {
     if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("invalid local archive digest");
+    fitsPlatform(mod, bundle);
     await addMod(mods, files, ids, mod, { local: true, sha256 });
   }
   return { ...bundle, meta: { ...bundle.meta, mods }, files };

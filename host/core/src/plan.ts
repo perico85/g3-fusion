@@ -228,7 +228,7 @@ export async function makePlan(bundle: Bundle, sel: Selection, firmware: string 
     .sort((a, b) => order(a.manifest.id) - order(b.manifest.id) || a.manifest.id.localeCompare(b.manifest.id))
     .map((m) => preloadPath(m.manifest.id));
 
-  const lines = [`tinkerglass-index ${device.index_format}`, `version ${bundle.meta.version}`, `id ${id}`, `sdk ${device.sdk}`];
+  const lines = [`tinkerglass-index ${device.index_format}`, `version ${bundle.meta.version}`, `id ${id}`, `sdk ${bundle.meta.sdk}`];
   for (const f of files) {
     const e = f.entry;
     lines.push(`file ${e.path} ${e.mode} ${e.label} ${e.sha256} ${e.size}`);

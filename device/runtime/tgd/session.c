@@ -876,7 +876,7 @@ static int session(int boot, int detach, int handover) {
             close(pin);
             pin = npin;
             preload = npre;
-            strcpy(real, nreal);
+            snprintf(real, sizeof real, "%s", nreal);
             expected = nexp;
             cores = ncores;
             clear_child_files();

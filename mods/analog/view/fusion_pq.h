@@ -180,6 +180,7 @@ typedef struct {
     unsigned lines;
     unsigned clicks;           /* repaired clicks in current field */
     unsigned last_clicks;
+    uint32_t clicks_total;     /* cumulative repaired clicks since session start (flight log) */
     uint32_t field;
     int      seen;
     int      level;            /* 0..256 adaptive luma filter strength */
@@ -271,6 +272,7 @@ static inline void tg_pq_on_field(tg_pq_t *pq, uint32_t field, float *out_snr_db
         pq->level = tg_pq_step(pq->level, snr, TG_PQ_SNR_HI, TG_PQ_SNR_LO);
         pq->colour = tg_pq_step(pq->colour, snr, TG_PQ_COL_HI, TG_PQ_COL_LO);
         pq->last_clicks = pq->clicks;
+        pq->clicks_total += pq->clicks;
         if (out_snr_db) *out_snr_db = snr;
     }
     pq->acc = 0.0f;
