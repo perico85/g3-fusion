@@ -6,6 +6,7 @@ test("modIcon maps known first-party mod IDs and falls back to puzzle", () => {
   assert.equal(modIcon("pcdisplay"), "monitor");
   assert.equal(modIcon("cockpit_launcher"), "play");
   assert.equal(modIcon("head_gestures"), "goggles");
+  assert.equal(modIcon("osmo_action"), "camera");
   assert.equal(modIcon("themes"), "sparkle");
   assert.equal(modIcon("background"), "image");
   assert.equal(modIcon("sounds"), "bolt");

@@ -49,14 +49,24 @@ const ES: Record<string, ModuleGuide> = {
     note: "Aviso de hardware Goggles 3: las gafas no tienen altavoz ni audio por Bluetooth, así que este reproductor es solo vídeo. Para películas con auriculares Bluetooth usa PC Display → Modo Cine desde tu móvil.",
   },
   head_gestures: {
-    how: "Control manos libres por gestos de cabeza leyendo la IMU de las gafas a 100 Hz (core.hub), diseñado para no soltar los sticks mientras vuelas.",
+    how: "Control manos libres por gestos de cabeza leyendo la IMU de las gafas a 100 Hz (core.hub), diseñado para no soltar los sticks mientras vuelas — ahora también con disparo directo de DJI Osmo Action 6 por BLE.",
     steps: [
       "Por defecto usa el modo seguro 'Double gesture' (doble giro rápido) para evitar disparos accidentales al mover la cabeza.",
       "Doble giro a la IZQUIERDA: muestra/oculta el HUD translúcido de telemetría (batería gafas, temp. CPU/RF, ventilador, microSD libre, estado armado y temporizador de vuelo).",
-      "Doble giro a la DERECHA: inicia o detiene la grabación DVR 1080p nativa.",
+      "Doble giro a la DERECHA (o giro arriba): inicia/detiene el DVR 1080p nativo o selecciona 'Osmo Action 6 REC' para arrancar/parar tu cámara de acción DJI por Bluetooth con confirmación OLED.",
     ],
-    controls: "Configura en vivo modo de disparo (Double / Hold 0.6s / Single), ángulo (25°–50°) y acciones (HUD, DVR, Quick Mute, Real View solo desarmado, Consola solo desarmado).",
+    controls: "Configura en vivo modo de disparo (Double / Hold 0.6s / Single), ángulo (25°–50°) y acciones (HUD, DVR, Osmo Action 6 REC, Quick Mute, Real View solo desarmado, Consola solo desarmado).",
     note: "Desactívalo en el menú antes de usar el Head Tracking nativo del DJI Avata 2.",
+  },
+  osmo_action: {
+    how: "Control directo por Bluetooth LE de tu DJI Osmo Action 6 (compatible también con Action 4, Action 5 Pro y Osmo 360) desde la radio BLE interna de las DJI Goggles 3 (sockets raw AF_BLUETOOTH HCI + L2CAP ATT CID 4, protocolo DJI R SDK, cero hardware extra en el dron).",
+    steps: [
+      "Abre Más → G3 Fusion → Mods → Osmo Action 6 y entra en la pestaña 'Scan & Pair'.",
+      "Enciende tu Osmo Action 6 cerca de las gafas, pulsa 'Scan Nearby DJI Osmo Cameras (5 s)', selecciónala y acepta el aviso en la pantalla táctil de la cámara (solo la primera vez).",
+      "Desde la pestaña 'Control' puedes lanzar REC, despertar la cámara en reposo (Wake-on-BLE WKP), ponerla en reposo o ver batería % y microSD libre — o asigna 'Osmo Action 6 REC' en Head Gestures para grabar con un gesto de cabeza antes de despegar.",
+    ],
+    controls: "Se conecta por BLE únicamente ~1–2 s al pulsar o hacer el gesto y se desconecta enseguida para mantener limpia la banda de 2.4 GHz en vuelo.",
+    note: "Incluye 'Probe Goggles Bluetooth Adapter (hci0)' para diagnosticar el chip Bluetooth Unisoc de las gafas sin tocar /system.",
   },
   realview_wide: {
     how: "Amplía el campo de visión de las cámaras frontales Real View de las Goggles 3 cambiando el sensor a lectura binned 2×2 de ancho completo (de ~39°×22° de serie a ~54°×43° reales centrados y sin parpadeo).",
@@ -166,14 +176,24 @@ const EN: Record<string, ModuleGuide> = {
     note: "Goggles 3 hardware note: no speaker or Bluetooth audio output exists on G3, so microSD playback is video-only. For Bluetooth earbud audio, use PC Display → Phone Cinema Mode from your phone.",
   },
   head_gestures: {
-    how: "Hands-free cockpit controls driven by the goggles' 100 Hz IMU (core.hub) so you never have to take your thumbs off the sticks.",
+    how: "Hands-free cockpit controls driven by the goggles' 100 Hz IMU (core.hub) so you never have to take your thumbs off the sticks — now including direct DJI Osmo Action 6 BLE REC triggering.",
     steps: [
       "Defaults to safe 'Double gesture' mode to prevent false triggers during normal flying.",
       "Double turn LEFT: toggles a translucent theme-aware Telemetry HUD (goggles battery, CPU/RF thermals, fan RPM, microSD free space, armed state & flight timer).",
-      "Double turn RIGHT: starts/stops native 1080p DVR recording.",
+      "Double turn RIGHT (or Tilt Up): toggles native 1080p DVR recording, or select 'Osmo Action 6 REC' to start/stop your paired DJI action camera over BLE with live OLED toast feedback.",
     ],
-    controls: "Live settings for trigger mode (Double / Hold 0.6s / Single), threshold angle (25°–50°), Quick Mute, Real View (disarmed only), and Open Console (disarmed only).",
+    controls: "Live settings for trigger mode (Double / Hold 0.6s / Single), threshold angle (25°–50°), Osmo Action 6 REC, Quick Mute, Real View (disarmed only), and Open Console (disarmed only).",
     note: "Toggle off before using DJI Avata 2 native Head Tracking.",
+  },
+  osmo_action: {
+    how: "Direct Bluetooth LE control of DJI Osmo Action 6 (also compatible with Action 4, Action 5 Pro, and Osmo 360) from the DJI Goggles 3 built-in BLE radio using raw Linux AF_BLUETOOTH sockets (HCI + L2CAP ATT CID 4) and the DJI R SDK protocol — zero extra hardware on the drone.",
+    steps: [
+      "Open More → G3 Fusion → Mods → Osmo Action 6 and switch to the 'Scan & Pair' tab.",
+      "Power on your Osmo Action 6 nearby, run 'Scan Nearby DJI Osmo Cameras (5 s)', pick your camera, and tap Accept on the camera touchscreen (one-time pairing).",
+      "Trigger Start/Stop REC, Wake-on-BLE (WKP), Sleep, or read live Battery % / microSD free space — or assign 'Osmo Action 6 REC' inside Head Gestures for hands-free recording before takeoff.",
+    ],
+    controls: "Connects over BLE for only ~1–2 s per command and immediately disconnects so 2.4 GHz stays quiet in flight.",
+    note: "Includes a read-only 'Probe Goggles Bluetooth Adapter (hci0)' tool to check the Unisoc Bluetooth stack safely.",
   },
   realview_wide: {
     how: "Expands the Goggles 3 front passthrough cameras from DJI's cropped ~39°×22° center window to a full-width 2×2 binned ~54°×43° Real View with centered display crop and zero flicker.",

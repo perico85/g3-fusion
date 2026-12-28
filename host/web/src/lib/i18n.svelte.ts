@@ -41,7 +41,7 @@ const EN = {
   hero_h1_grad: "your own FPV instrument.",
   hero_lede: "Preview real OLED themes, wallpapers, and buzzer startup chimes live right here — then connect USB-C and flash Analog Fusion Pro, Raven QuadFusion, Remote Display, and UI mods in one click.",
   hero_cta_app: "Connect via USB-C",
-  hero_cta_mods: "Inspect all 14 modules",
+  hero_cta_mods: "Inspect all 15 modules",
   hero_browsers: "Runs directly in Chrome, Edge, or Brave (desktop & Android). No account, no installs.",
 
   sim_badge: "LIVE OLED COCKPIT PREVIEW · 1920×1080",
@@ -383,7 +383,7 @@ const ES: Dict = {
   hero_h1_grad: "tu propio instrumento FPV.",
   hero_lede: "Prueba aquí mismo los temas OLED reales, los 10 fondos oscuros y las melodías del zumbador — luego conecta el cable USB-C e instala Analog Fusion Pro, Raven QuadFusion, Remote Display y temas en un clic.",
   hero_cta_app: "Conectar por USB-C",
-  hero_cta_mods: "Ver los 14 módulos",
+  hero_cta_mods: "Ver los 15 módulos",
   hero_browsers: "Directo en Chrome, Edge o Brave (PC y Android). Sin cuentas ni programas externos.",
 
   sim_badge: "SIMULADOR OLED EN VIVO · 1920×1080",
@@ -709,7 +709,7 @@ const DE: Dict = {
   hero_h1_grad: "deinem FPV-Instrument.",
   hero_lede: "Teste echte OLED-Themes, 10 Hintergründe und Starttöne live im Simulator — dann USB-C anschließen und Analog Fusion Pro, Raven QuadFusion & PC Display mit einem Klick installieren.",
   hero_cta_app: "Per USB-C verbinden",
-  hero_cta_mods: "Alle 14 Module ansehen",
+  hero_cta_mods: "Alle 15 Module ansehen",
   hero_browsers: "Läuft in Chrome, Edge oder Brave (Desktop & Android). Ohne Account, ohne Installation.",
 
   sim_badge: "LIVE OLED COCKPIT-VORSCHAU · 1920×1080",
@@ -1035,7 +1035,7 @@ const FR: Dict = {
   hero_h1_grad: "votre instrument FPV.",
   hero_lede: "Testez en direct les vrais thèmes OLED, les 10 fonds sombres et les sons de démarrage — puis branchez l'USB-C et installez Analog Fusion Pro, Raven QuadFusion et PC Display en un clic.",
   hero_cta_app: "Connecter en USB-C",
-  hero_cta_mods: "Voir les 14 modules",
+  hero_cta_mods: "Voir les 15 modules",
   hero_browsers: "Directement dans Chrome, Edge ou Brave (PC & Android). Sans compte, sans téléchargement.",
 
   sim_badge: "APERÇU COCKPIT OLED EN DIRECT · 1920×1080",

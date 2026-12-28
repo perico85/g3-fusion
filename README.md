@@ -39,7 +39,7 @@ Your own console-style cockpit, opening at power-on before DJI's interface. Ever
 
 | Goggles Model | Platform ID | Firmware | Install Layout | Support Status |
 | :--- | :--- | :--- | :--- | :--- |
-| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 14 mods + Web Panels) |
+| **DJI Goggles 3** | `zv902` | `01.00.1600` | Versioned `/vendor/tinkerglass` + RAM Try mode | Full suite (all 15 mods + Web Panels) |
 | **DJI Goggles N3** | `zv300` | `01.00.0900` | Flat `/vendor/tg_*` (`dji_blackbox` channel) | Experimental (Core + Backgrounds + UI Themes) |
 
 ---
@@ -53,7 +53,8 @@ Every mod below is pre-compiled and bundled directly into the G3 Fusion web inst
 | **G3 Boot Launcher** (`cockpit_launcher`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Console-style cockpit launcher opening automatically on boot over DJI's UI (`Fullscreen` or `Overlay card`; press `BACK` or pick *Fly Digital* anytime). Features a unified live **Personalize** tab (change all 14 UI themes, 10 wallpapers, 9 sound packs, 5 boot chimes, 12 Betaflight/INAV HD OSD fonts & Head Gestures directly on the goggles), **FPV Lap Timer**, **Pre-Flight Checklist**, **5.8 GHz Scan Spectrum**, **MicroSD DVR Browser**, and live hardware telemetry. |
 | **PC Display & Phone Cinema** (`pcdisplay`) | `0.7.0` | G3 | Yes | **ENHANCED:** 1080p OLED monitor for your PC over USB-C with **100 Hz IMU head tracking**, **PLUS Phone Cinema Mode** — play local `.mp4`/`.mkv`/`.webm` movies directly from your **Android phone** in 2D 1080p or hardware 3D SBS (`2560×720` dual-VOP) with theater zoom & Bluetooth lip-sync while stereo audio plays straight to your phone's Bluetooth earbuds! |
 | **Cinema Player — microSD** (`cinema_player`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Standalone H.264/HEVC `.mp4`/`.mov` movie player running directly on Goggles 3 via **VC8000D** hardware decode onto `VIDEO0` (2D Cinema & hardware 3D SBS, joystick play/pause & ±10/30 s IDR keyframe seek; video-only due to G3 hardware lacking speaker/BT audio). |
-| **Head Gestures** (`head_gestures`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Hands-free 100 Hz IMU cockpit gestures (`core.hub`) — safe double-turn left shows a translucent, theme-aware **Telemetry HUD** (goggles battery & pack temp, CPU/RF thermals, fan RPM, microSD free space, armed/flight timer & live yaw tape); double-turn right toggles **1080p DVR recording** (`RecordManager`), plus **Quick Mute**, **Real View** (disarmed digital only), and **Open Console** (disarmed only). Toggle off in menu before using Avata 2 native Head Tracking. |
+| **Head Gestures** (`head_gestures`) | `0.1.2` | G3 | Optional (`BETA`) | **ENHANCED:** Hands-free 100 Hz IMU cockpit gestures (`core.hub`) — safe double-turn left shows a translucent, theme-aware **Telemetry HUD** (goggles battery & pack temp, CPU/RF thermals, fan RPM, microSD free space, armed/flight timer & live yaw tape); double-turn right toggles **1080p DVR recording** (`RecordManager`) or **Osmo Action 6 REC** over BLE, plus **Quick Mute**, **Real View** (disarmed digital only), and **Open Console** (disarmed only). Toggle off in menu before using Avata 2 native Head Tracking. |
+| **Osmo Action 6 BLE** (`osmo_action`) | `0.1.0` | G3 | Optional (`BETA`) | **NEW:** Direct Bluetooth LE control of **DJI Osmo Action 6** (Action 4 / 5 Pro / 6 / Osmo 360) from Goggles 3 raw Linux `AF_BLUETOOTH` sockets (HCI + L2CAP ATT CID 4, DJI R SDK) — zero extra hardware on the quad. On-goggles Scan & Pair UI, public-MAC Wake-on-BLE (`WKP`), Start/Stop REC, Sleep, live Battery % / microSD readout, and hands-free **Head Gestures** trigger with OLED toast. |
 | **Real View Wide** (`realview_wide`) | `0.6.0` | G3 | Optional (`BETA`) | **NEW:** Expands DJI Goggles 3 front camera Real View from ~39°×22° to **~54°×43°** (2×2 binned full-width sensor readout, centered & flicker-free, 100% in-memory). |
 | **UI Themes** (`themes`) | `1.2.0` | G3, N3 | Yes | **ENHANCED:** Live color palette & widget shape engine (`TG_PALETTE_VERSION_STYLED`) **PLUS live EW11 native DJI menu theming (`stock_menus` toggle)** on Goggles 3! **14 curated interfaces**: **Fusion Emerald**, **Material You**, **Antigravity**, **macOS Sequoia**, **PlayStation PS5**, **VisionOS Glass**, **Steam Deck**, **Raven Crimson**, **Cyberpunk Neon**, **Tactical Amber**, **OLED Pure Black**, **Arctic Blue**, **Retro 95** (beveled 3D panels, checkboxes & trackbars), and stock **Tinkerglass**, plus Rounded / Sharp / Retro Bevel overrides and live Web Panel. |
 | **Background** (`background`) | `4.7.0` | G3, N3 | Yes | **ENHANCED:** **10 OLED-calibrated dark 1920×1080 wallpapers** (`tinkerglass`, `Fusion`, `Cockpit`, `Carbon`, `Cyber`, `Crimson`, `Stealth`, `Aurora`, `Stars`, `Contours`), strict hardware-JPEG compliance & dark menu contrast zones, plus custom image upload straight from your browser. |
@@ -185,7 +186,7 @@ Creates a 2.4/5 GHz Wi-Fi hotspot directly on the goggles or joins an existing W
 # Run TypeScript typecheck + host C/TS test suites (tgd, sdk, analog, background, themes, sounds)
 ./build-and-try-g3.sh test
 
-# Build complete Goggles 3 (zv902) bundle with all 14 mods + embedded web panels
+# Build complete Goggles 3 (zv902) bundle with all 15 mods + embedded web panels
 ./build-and-try-g3.sh build-g3
 
 # Build Goggles N3 (zv300) bundle (Core + Background + UI Themes)

@@ -75,7 +75,7 @@ static const char *const CL_GEST_MODES[] = {
 #define CL_NGEST_MODES ((int)(sizeof CL_GEST_MODES / sizeof CL_GEST_MODES[0]))
 
 static const char *const CL_GEST_ACTIONS[] = {
-    "Off", "Telemetry HUD", "Toggle Record", "Quick Mute", "Real View", "Open Console",
+    "Off", "Telemetry HUD", "Toggle Record", "Quick Mute", "Real View", "Open Console", "Osmo Action 6 REC",
 };
 #define CL_NGEST_ACTIONS ((int)(sizeof CL_GEST_ACTIONS / sizeof CL_GEST_ACTIONS[0]))
 

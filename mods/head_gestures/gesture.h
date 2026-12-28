@@ -27,6 +27,7 @@ enum hg_action {
     HG_ACT_MUTE,
     HG_ACT_REALVIEW,
     HG_ACT_CONSOLE,
+    HG_ACT_OSMO_REC,
     HG_ACT_COUNT
 };
 
@@ -113,6 +114,7 @@ static inline int hg_parse_action(const char *s) {
     if (!strcmp(s, "Quick Mute")) return HG_ACT_MUTE;
     if (!strcmp(s, "Real View")) return HG_ACT_REALVIEW;
     if (!strcmp(s, "Open Console")) return HG_ACT_CONSOLE;
+    if (!strcmp(s, "Osmo Action 6 REC")) return HG_ACT_OSMO_REC;
     return HG_ACT_OFF;
 }
 
@@ -123,6 +125,7 @@ static inline const char *hg_action_name(int act) {
     case HG_ACT_MUTE:     return "Quick Mute";
     case HG_ACT_REALVIEW: return "Real View";
     case HG_ACT_CONSOLE:  return "Open Console";
+    case HG_ACT_OSMO_REC: return "Osmo Action 6 REC";
     default:              return "Off";
     }
 }
@@ -134,6 +137,7 @@ static inline const char *hg_action_short(int act) {
     case HG_ACT_MUTE:     return "MUTE";
     case HG_ACT_REALVIEW: return "VIEW";
     case HG_ACT_CONSOLE:  return "MENU";
+    case HG_ACT_OSMO_REC: return "OSMO";
     default:              return "OFF";
     }
 }

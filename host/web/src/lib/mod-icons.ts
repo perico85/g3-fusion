@@ -5,6 +5,7 @@ const MOD_ICONS = new Map<string, IconName>([
   ["cinema_player", "play"],
   ["cockpit_launcher", "play"],
   ["head_gestures", "goggles"],
+  ["osmo_action", "camera"],
   ["realview_wide", "goggles"],
   ["background", "image"],
   ["themes", "sparkle"],

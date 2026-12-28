@@ -26,6 +26,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <math.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -49,6 +50,7 @@
 #include "tg_ui.h"
 #include "tgc.h"
 #include "gesture.h"
+#include "../osmo_action/osmo_logic.h"
 
 #define HUD_W 760
 #define HUD_H 218
@@ -244,6 +246,69 @@ static void play_ui_beep(char code) {
     if (snprintf(a.sun_path, sizeof a.sun_path, "%s", p) < (int)sizeof a.sun_path)
         (void)!sendto(fd, &code, 1, MSG_DONTWAIT, (struct sockaddr *)&a, sizeof a);
     close(fd);
+}
+
+static void run_osmo_toggle(osmo_cli_res_t *res) {
+    memset(res, 0, sizeof *res);
+    res->recording = -1; res->battery_pct = -1; res->sd_mb = -1;
+
+    const char *cur = getenv("TG_CURRENT_DIR");
+    char cli[320];
+    if (cur && *cur) snprintf(cli, sizeof cli, "%s/mods/osmo_action/bin/osmo_action_cli", cur);
+    else snprintf(cli, sizeof cli, "%s/mods/osmo_action/bin/osmo_action_cli", TG_PATH_CURRENT);
+    if (access(cli, X_OK) != 0) {
+        snprintf(res->err_code, sizeof res->err_code, "not_installed");
+        snprintf(res->detail, sizeof res->detail, "Enable Osmo Action 6 BLE mod first");
+        return;
+    }
+
+    int pfd[2];
+    if (pipe(pfd) < 0) {
+        snprintf(res->err_code, sizeof res->err_code, "pipe_err");
+        return;
+    }
+    pid_t pid = fork();
+    if (pid < 0) {
+        close(pfd[0]); close(pfd[1]);
+        snprintf(res->err_code, sizeof res->err_code, "fork_err");
+        return;
+    }
+    if (pid == 0) {
+        close(pfd[0]);
+        dup2(pfd[1], STDOUT_FILENO);
+        dup2(pfd[1], STDERR_FILENO);
+        close(pfd[1]);
+        execl(cli, "osmo_action_cli", "toggle", (char *)NULL);
+        _exit(127);
+    }
+    close(pfd[1]);
+
+    char out[512];
+    size_t pos = 0;
+    int64_t end = now_ms() + 7000;
+    while (pos + 1 < sizeof out && now_ms() < end) {
+        struct pollfd p = { .fd = pfd[0], .events = POLLIN };
+        int rem = (int)(end - now_ms());
+        int pr = poll(&p, 1, rem > 200 ? 200 : (rem > 0 ? rem : 1));
+        if (pr <= 0) continue;
+        ssize_t r = read(pfd[0], out + pos, sizeof out - 1 - pos);
+        if (r <= 0) break;
+        pos += (size_t)r;
+    }
+    out[pos] = 0;
+    close(pfd[0]);
+
+    int st = 0;
+    if (waitpid(pid, &st, WNOHANG) == 0) {
+        kill(pid, SIGKILL);
+        waitpid(pid, &st, 0);
+        if (pos == 0) {
+            snprintf(res->err_code, sizeof res->err_code, "timeout");
+            snprintf(res->detail, sizeof res->detail, "BLE toggle timed out");
+            return;
+        }
+    }
+    osmo_parse_cli_output(out, res);
 }
 
 /* ---- Non-blocking Overlay Publisher (zero conflict with Analog HUD) ------- */
@@ -742,6 +807,24 @@ static int run_daemon(pid_t watch_pid) {
                         overlay_release(&ovl);
                         send_preload_cmd('C');
                     }
+                } else if (act == HG_ACT_OSMO_REC) {
+                    if (ui) {
+                        draw_toast(ui, "ACTION 6 BLE", "Sending REC toggle...", TG_UI_DOT_BLUE);
+                        overlay_publish(&ovl, tg_ui_pixels(ui),
+                                        (TG_SCREEN_W - TOAST_W) / 2, 34, TOAST_W, TOAST_H);
+                    }
+                    osmo_cli_res_t or;
+                    osmo_toast_t ot;
+                    run_osmo_toggle(&or);
+                    osmo_format_toast(&or, &ot);
+                    snprintf(toast_title, sizeof toast_title, "%s", ot.title);
+                    snprintf(toast_sub, sizeof toast_sub, "%s", ot.sub);
+                    toast_dot = ot.tone == 1 ? TG_UI_DOT_RED
+                              : ot.tone == 2 ? TG_UI_DOT_AMBER
+                              : ot.tone == 3 ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY;
+                    show_mode = SHOW_TOAST;
+                    show_until = now_ms() + 3000;
+                    last_draw = 0;
                 }
             }
         }

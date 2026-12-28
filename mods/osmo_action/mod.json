@@ -1,0 +1,82 @@
+{
+  "schema": 3,
+  "sdk": "^1.6.0",
+  "id": "osmo_action",
+  "name": "Osmo Action 6 BLE",
+  "version": "0.1.0",
+  "summary": "Direct Bluetooth LE control of DJI Osmo Action 6 (Action 4 / 5 Pro / 6) from DJI Goggles 3 — scan, pair, Wake-on-BLE, Start/Stop REC, and Head Gestures trigger.",
+  "description": "Controls your DJI Osmo Action 6 directly from the DJI Goggles 3 built-in Unisoc Bluetooth 5.0 LE radio using raw Linux AF_BLUETOOTH sockets (HCI + L2CAP ATT CID 4) and the DJI R SDK protocol — zero extra hardware on the drone and zero external BlueZ/D-Bus dependencies. Open 'Osmo Action 6' from the G3 Fusion menu to scan nearby DJI cameras, pair once (confirming on the Action 6 touchscreen), trigger Start/Stop REC, Wake-on-BLE (WKP from public address), or Sleep, and inspect live battery % and microSD free space. Pair it with Head Gestures by setting Turn Left, Turn Right, or Tilt Up to 'Osmo Action 6 REC' to start/stop your action camera completely hands-free before takeoff with live OLED toast feedback.",
+  "authors": [
+    { "name": "G3 Fusion" }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "platforms": { "zv902": "1.0.1600" },
+  "requires": { "core.display": "^1.2.0", "core.menu": "^1.0.0" },
+  "default": false,
+  "maturity": "beta",
+  "capabilities": [
+    "uses raw Linux AF_BLUETOOTH sockets (BTPROTO_HCI and BTPROTO_L2CAP ATT CID 4) over the goggles' built-in Bluetooth adapter (hci0) only during short on-demand scan, pair, or REC trigger operations",
+    "optionally brings hci0 up via HCIDEVUP ioctl when auto_hci_up is enabled (never modifies /system or /vendor)",
+    "stores paired camera MAC address and preferences in config/osmo_action.conf and publishes live camera state (REC / Ready / Battery %) to run/osmo_action/status",
+    "integrates with Head Gestures so a deliberate head gesture can toggle Osmo Action 6 recording hands-free with OLED toast feedback"
+  ],
+  "build": {
+    "bins": {
+      "osmo_action_cli": {
+        "src": ["osmo_ble_cli.c"]
+      },
+      "osmo_action_ui": {
+        "src": ["osmo_app.c"],
+        "use": ["ui"]
+      }
+    }
+  },
+  "menu": [
+    {
+      "label": "Osmo Action 6",
+      "subtitle": "Pair & trigger DJI Osmo Action 6 over Goggles 3 BLE",
+      "run": "osmo_action_ui",
+      "priority": 235,
+      "kind": "app"
+    }
+  ],
+  "config": {
+    "camera_mac": {
+      "type": "string",
+      "label": "Paired camera MAC",
+      "default": "",
+      "live": true,
+      "help": "Bluetooth MAC address (AA:BB:CC:DD:EE:FF) of your DJI Osmo Action 6. Filled automatically when you use Scan & Pair in the goggles menu."
+    },
+    "wake_on_trigger": {
+      "type": "bool",
+      "label": "Wake before REC (WKP)",
+      "default": true,
+      "live": true,
+      "help": "Broadcast a 1.1 s public-MAC Wake-on-BLE beacon when needed so a sleeping Action 6 wakes up and starts recording automatically."
+    },
+    "auto_hci_up": {
+      "type": "bool",
+      "label": "Auto-enable hci0",
+      "default": true,
+      "live": true,
+      "help": "Automatically bring up the goggles' Bluetooth adapter (hci0) before BLE operations if it is currently down."
+    },
+    "hud_toast": {
+      "type": "bool",
+      "label": "HUD status toast",
+      "default": true,
+      "live": true,
+      "help": "Show an OLED toast confirmation (REC / STOPPED / Battery %) when triggered from Head Gestures."
+    }
+  },
+  "home": {
+    "order": 35,
+    "glyph": "devices",
+    "idle": "Ready",
+    "hint": "Pair Osmo Action 6 in menu or trigger via Head Gestures",
+    "card": true,
+    "footer": "Osmo 6",
+    "pills": ["devices"]
+  }
+}

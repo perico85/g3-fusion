@@ -57,6 +57,11 @@ static void test_config_parsing(void) {
     assert(c.hud_seconds == HG_HUD_SEC_MIN);
     assert(c.hud_position == HG_POS_BOTTOM_CENTER);
     assert(c.beep_feedback == 0);
+
+    hg_config_parse("right_action=Osmo Action 6 REC\n", &c);
+    assert(c.right_action == HG_ACT_OSMO_REC);
+    assert(strcmp(hg_action_name(HG_ACT_OSMO_REC), "Osmo Action 6 REC") == 0);
+    assert(strcmp(hg_action_short(HG_ACT_OSMO_REC), "OSMO") == 0);
 }
 
 static void test_wrap_and_drift(void) {
