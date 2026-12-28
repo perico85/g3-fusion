@@ -22,6 +22,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +30,7 @@
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -153,9 +155,125 @@ static int64_t now_ms(void)
     return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
 }
 
+#define TG_BT_MOD_BT      "/system/lib/modules/bluetooth.ko"
+#define TG_BT_MOD_UART    "/system/lib/modules/hci_uart.ko"
+#define TG_BT_MOD_SPRD    "/system/lib/modules/sprdbt_tty.ko"
+#define TG_BT_TTY         "/dev/ttyBT0"
+#define TG_BT_TTY_BAUD    "3000000"
+#define TG_BT_SYS_HCI0    "/sys/class/bluetooth/hci0"
+#define TG_BT_ATTACH_PID  "/tmp/tg-osmo-hciattach.pid"
+#define TG_BT_ATTACH_LOG  "/tmp/tg-osmo-hciattach.log"
+
+static int wait_for_path(const char *path, int max_ms)
+{
+    for (int ms = 0; ms < max_ms; ms += 50) {
+        if (access(path, F_OK) == 0) return 0;
+        usleep(50000);
+    }
+    return access(path, F_OK) == 0 ? 0 : -1;
+}
+
+static int run_insmod(const char *ko_path)
+{
+    if (access(ko_path, F_OK) != 0) return -1;
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        int nul = open("/dev/null", O_RDWR);
+        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+        for (int fd = 3; fd < 256; fd++) close(fd);
+        execl("/system/bin/insmod", "insmod", ko_path, (char *)NULL);
+        execlp("insmod", "insmod", ko_path, (char *)NULL);
+        _exit(127);
+    }
+    int st = 1;
+    if (waitpid(pid, &st, 0) < 0) return -1;
+    return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
+}
+
+static int hciattach_alive(void)
+{
+    int fd = open(TG_BT_ATTACH_PID, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    char buf[24] = "";
+    ssize_t n = read(fd, buf, sizeof buf - 1);
+    close(fd);
+    int pid = n > 0 ? atoi(buf) : 0;
+    return pid > 1 && (kill((pid_t)pid, 0) == 0 || errno == EPERM);
+}
+
+/* Detached background hciattach for Unisoc UWE5622 (closes all inherited fds so caller pipes never hang). */
+static int start_hciattach_daemon(void)
+{
+    if (hciattach_alive()) return 0;
+    int pfd[2];
+    if (pipe(pfd) < 0) return -1;
+
+    pid_t c1 = fork();
+    if (c1 < 0) { close(pfd[0]); close(pfd[1]); return -1; }
+    if (c1 == 0) {
+        setsid();
+        pid_t c2 = fork();
+        if (c2 != 0) {
+            if (c2 > 0) (void)!write(pfd[1], &c2, sizeof c2);
+            _exit(0);
+        }
+        int nul = open("/dev/null", O_RDONLY);
+        int log = open(TG_BT_ATTACH_LOG, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        if (nul >= 0) dup2(nul, 0);
+        if (log >= 0) { dup2(log, 1); dup2(log, 2); }
+        for (int fd = 3; fd < 1024; fd++) close(fd);
+        sigset_t empty;
+        sigemptyset(&empty);
+        sigprocmask(SIG_SETMASK, &empty, NULL);
+        execl("/system/bin/hciattach", "hciattach", "-n", TG_BT_TTY, "sprd", TG_BT_TTY_BAUD, (char *)NULL);
+        execlp("hciattach", "hciattach", "-n", TG_BT_TTY, "sprd", TG_BT_TTY_BAUD, (char *)NULL);
+        _exit(127);
+    }
+    waitpid(c1, NULL, 0);
+    close(pfd[1]);
+    pid_t daemon_pid = -1;
+    if (read(pfd[0], &daemon_pid, sizeof daemon_pid) != (ssize_t)sizeof daemon_pid)
+        daemon_pid = -1;
+    close(pfd[0]);
+    if (daemon_pid <= 0) return -1;
+
+    int fd = open(TG_BT_ATTACH_PID, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (fd >= 0) {
+        char buf[24];
+        int n = snprintf(buf, sizeof buf, "%d\n", (int)daemon_pid);
+        if (n > 0) (void)!write(fd, buf, (size_t)n);
+        close(fd);
+    }
+    return 0;
+}
+
+/* Bring up DJI Goggles 3 Unisoc UWE5622 Bluetooth chip (sprdbt_tty.ko + hciattach /dev/ttyBT0 sprd 3000000). */
+static void ensure_g3_bt_hardware(void)
+{
+    if (access(TG_BT_SYS_HCI0, F_OK) == 0) return;
+
+    if (access("/sys/module/bluetooth", F_OK) != 0 && access(TG_BT_MOD_BT, F_OK) == 0)
+        (void)run_insmod(TG_BT_MOD_BT);
+    if (access("/sys/module/hci_uart", F_OK) != 0 && access(TG_BT_MOD_UART, F_OK) == 0)
+        (void)run_insmod(TG_BT_MOD_UART);
+    if (access(TG_BT_TTY, F_OK) != 0 && access(TG_BT_MOD_SPRD, F_OK) == 0) {
+        (void)run_insmod(TG_BT_MOD_SPRD);
+        (void)wait_for_path(TG_BT_TTY, 2500);
+    }
+    if (access(TG_BT_TTY, F_OK) == 0 && access(TG_BT_SYS_HCI0, F_OK) != 0) {
+        if (start_hciattach_daemon() == 0) {
+            (void)wait_for_path(TG_BT_SYS_HCI0, 10000);
+            usleep(250000);
+        }
+    }
+}
+
 static int hci_check_and_up(int dev_id, int auto_up, uint8_t local_mac_be[6], int *out_up)
 {
     if (out_up) *out_up = 0;
+    if (auto_up && dev_id == 0) ensure_g3_bt_hardware();
+
     int fd = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
     if (fd < 0) return -1;
 
@@ -167,11 +285,16 @@ static int hci_check_and_up(int dev_id, int auto_up, uint8_t local_mac_be[6], in
         return -2; /* no hci0 device */
     }
     if (!(di.flags & HCI_FLAG_UP) && auto_up) {
-        if (ioctl(fd, HCIDEVUP, dev_id) == 0 || errno == EALREADY) {
-            usleep(200000);
-            memset(&di, 0, sizeof di);
-            di.dev_id = (uint16_t)dev_id;
-            (void)ioctl(fd, HCIGETDEVINFO, &di);
+        for (int tries = 0; tries < 6; tries++) {
+            if (ioctl(fd, HCIDEVUP, dev_id) == 0 || errno == EALREADY) {
+                usleep(250000);
+                memset(&di, 0, sizeof di);
+                di.dev_id = (uint16_t)dev_id;
+                if (ioctl(fd, HCIGETDEVINFO, &di) == 0 && (di.flags & HCI_FLAG_UP))
+                    break;
+            } else {
+                usleep(250000);
+            }
         }
     }
     if (out_up) *out_up = (di.flags & HCI_FLAG_UP) ? 1 : 0;
@@ -219,20 +342,22 @@ static int cmd_probe(int dev_id, int auto_up)
     uint8_t mac_be[6] = {0};
     int is_up = 0;
     int st = hci_check_and_up(dev_id, auto_up, mac_be, &is_up);
-    int has_sysfs = access("/sys/class/bluetooth/hci0", F_OK) == 0 ? 1 : 0;
+    int has_sysfs = access(TG_BT_SYS_HCI0, F_OK) == 0 ? 1 : 0;
     int has_bt_mod = access("/sys/module/bluetooth", F_OK) == 0 ? 1 : 0;
-    int has_sprd = (access("/dev/sttybt0", F_OK) == 0 || access("/sys/module/sprdbt_tty", F_OK) == 0) ? 1 : 0;
+    int has_tty = access(TG_BT_TTY, F_OK) == 0 ? 1 : 0;
+    int has_attach = hciattach_alive();
     char mac_s[18];
     osmo_mac_fmt_be(mac_be, mac_s);
 
     const char *state = st == 0 ? (is_up ? "up" : "down") : "missing";
-    printf("PROBE hci0=%s mac=%s sysfs=%d bt_mod=%d sprd=%d\n",
-           state, mac_s, has_sysfs, has_bt_mod, has_sprd);
+    printf("PROBE hci0=%s mac=%s sysfs=%d ttyBT0=%d attach=%d bt_mod=%d\n",
+           state, mac_s, has_sysfs, has_tty, has_attach, has_bt_mod);
     if (st == 0 && is_up) {
         printf("OK msg=hci0 UP (%s)\n", mac_s);
         return 0;
     }
-    printf("ERR no_hci0 hci0=%s bt_mod=%d sprd=%d\n", state, has_bt_mod, has_sprd);
+    printf("ERR no_hci0 hci0=%s ttyBT0=%d attach=%d bt_mod=%d\n",
+           state, has_tty, has_attach, has_bt_mod);
     return 1;
 }
 
@@ -252,15 +377,18 @@ static int cmd_scan(int dev_id, int auto_up, int seconds)
     flt.event_mask[1] = 0xFFFFFFFFu;
     setsockopt(fd, SOL_HCI, HCI_FILTER, &flt, sizeof flt);
 
-    const uint8_t scan_param[7] = { 0x01, 0x10, 0x00, 0x10, 0x00, 0x00, 0x00 };
+    const uint8_t scan_param[7] = { 0x01, 0x50, 0x00, 0x30, 0x00, 0x00, 0x00 }; /* active, 50ms/30ms, public */
     const uint8_t scan_on[2]    = { 0x01, 0x00 };
     const uint8_t scan_off[2]   = { 0x00, 0x00 };
+    hci_send_cmd(fd, OGF_LE_CTL, OCF_LE_SET_SCAN_EN, scan_off, sizeof scan_off);
+    usleep(50000);
     hci_send_cmd(fd, OGF_LE_CTL, OCF_LE_SET_SCAN_PARAM, scan_param, sizeof scan_param);
+    usleep(50000);
     hci_send_cmd(fd, OGF_LE_CTL, OCF_LE_SET_SCAN_EN, scan_on, sizeof scan_on);
 
     const int64_t end = now_ms() + (int64_t)seconds * 1000;
-    uint8_t seen[24][6];
-    int nseen = 0;
+    struct { uint8_t mac_le[6]; int rssi; uint8_t model; char name[48]; bool is_dji; } found[24];
+    int nfound = 0;
 
     while (now_ms() < end) {
         struct pollfd p = { .fd = fd, .events = POLLIN };
@@ -293,23 +421,44 @@ static int cmd_scan(int dev_id, int auto_up, int seconds)
             }
             i += 1 + alen;
         }
-        if (!is_dji) continue;
+        if (!is_dji && name[0]) {
+            if (strstr(name, "Osmo") || strstr(name, "Action") || strstr(name, "DJI"))
+                is_dji = true;
+        }
 
-        bool dup = false;
-        for (int j = 0; j < nseen; j++) if (!memcmp(seen[j], mac_le, 6)) dup = true;
-        if (dup) continue;
-        if (nseen < 24) memcpy(seen[nseen++], mac_le, 6);
-
-        char mac_s[18];
-        osmo_mac_fmt_le(mac_le, mac_s);
-        for (char *q = name; *q; q++) if (*q == '|' || *q == '\n' || *q == '\r') *q = ' ';
-        printf("CAM %s|%d|0x%02X|%s|%s\n",
-               mac_s, (int)rssi, model, osmo_model_name(model), name[0] ? name : "DJI Camera");
+        int idx = -1;
+        for (int j = 0; j < nfound; j++) {
+            if (!memcmp(found[j].mac_le, mac_le, 6)) { idx = j; break; }
+        }
+        if (idx >= 0) {
+            if (is_dji) found[idx].is_dji = true;
+            if (model) found[idx].model = model;
+            if (name[0] && !found[idx].name[0]) snprintf(found[idx].name, sizeof found[idx].name, "%s", name);
+            if (rssi < 0) found[idx].rssi = (int)rssi;
+        } else if (is_dji && nfound < 24) {
+            memset(&found[nfound], 0, sizeof found[nfound]);
+            memcpy(found[nfound].mac_le, mac_le, 6);
+            found[nfound].rssi = (int)rssi;
+            found[nfound].model = model;
+            found[nfound].is_dji = true;
+            if (name[0]) snprintf(found[nfound].name, sizeof found[nfound].name, "%s", name);
+            nfound++;
+        }
     }
 
     hci_send_cmd(fd, OGF_LE_CTL, OCF_LE_SET_SCAN_EN, scan_off, sizeof scan_off);
     close(fd);
-    printf("OK msg=Found %d DJI camera(s)\n", nseen);
+
+    for (int j = 0; j < nfound; j++) {
+        char mac_s[18];
+        osmo_mac_fmt_le(found[j].mac_le, mac_s);
+        for (char *q = found[j].name; *q; q++) if (*q == '|' || *q == '\n' || *q == '\r') *q = ' ';
+        printf("CAM %s|%d|0x%02X|%s|%s\n",
+               mac_s, found[j].rssi, found[j].model,
+               osmo_model_name(found[j].model),
+               found[j].name[0] ? found[j].name : "DJI Camera");
+    }
+    printf("OK msg=Found %d DJI camera(s)\n", nfound);
     return 0;
 }
 

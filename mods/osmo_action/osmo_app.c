@@ -345,8 +345,8 @@ int main(int argc, char **argv)
             }
         } else if (tab == 1 && key == TG_UI_OK) {
             if (sel == 1) {
-                show_busy_banner(ui, tab, "Scan & Pair", "Scanning BLE 5 s for DJI Action 6...");
-                run_cli(out, sizeof out, "scan", "5");
+                show_busy_banner(ui, tab, "Scan & Pair", "Starting G3 Bluetooth (hci0) & scanning 6 s...");
+                run_cli(out, sizeof out, "scan", "6");
                 nfound = 0;
                 for (char *l = out; l && *l && nfound < 16; ) {
                     char *nl = strchr(l, '\n');
