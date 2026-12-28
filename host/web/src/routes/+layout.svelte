@@ -249,5 +249,11 @@
   @media (max-width: 520px) {
     .hide-xs { display: none !important; }
     .brand-text { display: none; }
+    .top-in { gap: 6px; padding-block: 9px; }
+    .nav-right { gap: 4px; }
+    .nav-link { font-size: 13px; padding: 6px 6px; }
+    .lang-pill { padding: 0 4px; font-size: 10px; min-height: 24px; }
+    .theme-btn { width: 30px; height: 30px; }
+    .flash-cta { padding: 7px 10px; font-size: 12.5px; gap: 5px; }
   }
 </style>
