@@ -15,8 +15,8 @@ out="$HERE/waiting_h264.h"
   for v in 0 1; do
     "$T/gen" $v | ffmpeg -loglevel error -f rawvideo -pix_fmt bgra -s 1920x1080 -i - -frames:v 1 \
       -c:v libx264 -profile:v high -level 5.1 -pix_fmt yuv420p -preset veryslow -crf 18 \
-      -x264-params keyint=1:repeat-headers=1 -bsf:v h264_metadata=aud=remove -f h264 "$T/w$v.h264"
-    (cd "$T" && xxd -i -n "waiting_h264_back$v" "w$v.h264")
+      -x264-params keyint=1:repeat-headers=1 -bsf:v h264_metadata=aud=remove -f h264 "$T/waiting_h264_back$v"
+    (cd "$T" && xxd -i "waiting_h264_back$v")
   done
 } > "$out"
 grep -E "_len =" "$out"
