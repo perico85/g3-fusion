@@ -783,15 +783,20 @@ static int att_discover_fff0(att_ctx_t *c)
 
 static int att_send_rsdk(att_ctx_t *c, const uint8_t *frame, uint16_t len)
 {
-    const uint16_t chunk_max = (uint16_t)(c->mtu > 3 ? c->mtu - 3 : 20);
+    /* Always segment ATT Write Command (0x52) to <= 20-byte chunks:
+     * Linux 5.4 raw BTPROTO_L2CAP ATT_CID=4 keeps default kernel OMTU=23 even after
+     * manual ATT_OP_MTU_REQ, so writes > 23 bytes are silently dropped on Marlin3Lite,
+     * while 20-byte chunks work reliably on every DJI Osmo Action 4 / 5 Pro / 6. */
+    const uint16_t chunk_max = 20u;
     for (uint16_t off = 0; off < len; off = (uint16_t)(off + chunk_max)) {
         uint16_t n = (uint16_t)(len - off < chunk_max ? len - off : chunk_max);
-        uint8_t pdu[256];
+        uint8_t pdu[32];
         pdu[0] = ATT_OP_WRITE_CMD;
         pdu[1] = (uint8_t)(c->h_fff5 & 0xFFu);
         pdu[2] = (uint8_t)(c->h_fff5 >> 8);
         memcpy(pdu + 3, frame + off, n);
         if (write(c->fd, pdu, (size_t)(3 + n)) != (ssize_t)(3 + n)) return -1;
+        if (off + n < len) usleep(15000);
     }
     return 0;
 }
@@ -862,6 +867,10 @@ static int rsdk_handshake(att_ctx_t *c, bool pair_mode)
     osmo_frame_t f;
     while (now_ms() < end) {
         if (!att_next_rsdk(c, &f, snap, (int)(end - now_ms()))) break;
+        if ((f.type & OSMO_TYPE_ACK) && f.cmd_set == OSMO_SET_GENERAL &&
+            f.cmd_id == OSMO_ID_CONNECT && f.payload_len >= 5 && f.payload[4] != 0) {
+            return -2;
+        }
         uint32_t cam_id = 0;
         bool allowed = false;
         if (osmo_parse_connect_verdict(&f, &cam_id, &allowed)) {
@@ -893,6 +902,24 @@ static bool rsdk_wait_status(att_ctx_t *c, osmo_status_t *st, int timeout_ms)
         }
     }
     return false;
+}
+
+static bool rsdk_wait_rec_state(att_ctx_t *c, bool want_rec, osmo_status_t *st, int timeout_ms)
+{
+    uint8_t snap[512];
+    int64_t end = now_ms() + timeout_ms;
+    bool got_any = false;
+    osmo_frame_t f;
+    while (now_ms() < end) {
+        if (!att_next_rsdk(c, &f, snap, (int)(end - now_ms()))) break;
+        if (f.cmd_set == OSMO_SET_CAMERA && f.cmd_id == OSMO_ID_STATUS &&
+            osmo_parse_status(f.payload, f.payload_len, st)) {
+            got_any = true;
+            bool is_rec = (st->status == OSMO_STATE_RECORDING || st->status == OSMO_STATE_PREREC);
+            if (is_rec == want_rec) return true;
+        }
+    }
+    return got_any;
 }
 
 int main(int argc, char **argv)
@@ -1036,9 +1063,9 @@ int main(int argc, char **argv)
     osmo_build_record(target_start, ctx.seq++, frame, sizeof frame, &flen);
     att_send_rsdk(&ctx, frame, flen);
 
-    /* Wait briefly for updated camera status confirmation */
+    /* Wait for updated camera status reflecting the new recording state (skip stale in-flight push) */
     osmo_status_t st2;
-    if (rsdk_wait_status(&ctx, &st2, 1200)) {
+    if (rsdk_wait_rec_state(&ctx, target_start, &st2, 2200)) {
         st = st2;
         have_st = true;
     }
