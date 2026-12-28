@@ -179,6 +179,132 @@ int main(void)
         CHECK(e > 0.9);
     }
 
+    /* ---- another antenna in one receiver's place (headband.h): as many samples with the opposite phase. Only looked at, it
+     * leaves the weights alone; changed for good, its first block already has the right ones ---- */
+    {
+        static uint32_t was[2 * N], now[2 * N];
+        for (int k = 0; k < N; k++) {
+            const double phi = k * step * (6.283185307179586 / 256.0);
+            int8_t s[8], t[8];
+            for (int a = 0; a < 4; a++) {
+                s[2 * a] = clamp8(30.0 * cos(phi + off[a])); s[2 * a + 1] = clamp8(30.0 * sin(phi + off[a]));
+                t[2 * a] = a == 2 ? (int8_t)-s[2 * a] : s[2 * a]; t[2 * a + 1] = a == 2 ? (int8_t)-s[2 * a + 1] : s[2 * a + 1];
+            }
+            was[2 * k] = pack4(s[0], s[1], s[2], s[3]); was[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
+            now[2 * k] = pack4(t[0], t[1], t[2], t[3]); now[2 * k + 1] = pack4(t[4], t[5], t[6], t[7]);
+        }
+        double level[3];
+        int8_t before[8];
+        for (uint32_t how = CP_W_SMOOTH; how <= CP_W_FRESH; how++) {
+            cp_mrc4_reset(&m);
+            for (int f = 0; f < 8; f++) (void)cp_mrc4_run(&m, was, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
+            memcpy(before, m.W, sizeof before);
+            const int32_t p = m.p[2];
+            m.how = how;
+            (void)cp_mrc4_run(&m, now, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
+            level[how] = hypot((int8_t)out_cp[0], (int8_t)out_cp[1]);
+            if (how == CP_W_KEEP) CHECK(!memcmp(before, m.W, sizeof before) && m.p[2] == p);
+        }
+        CHECK(level[CP_W_FRESH] > 1.8 * level[CP_W_KEEP] && level[CP_W_SMOOTH] > 1.8 * level[CP_W_KEEP]);
+        /* a stream that begins with a look still gets weights */
+        cp_mrc4_reset(&m);
+        m.how = CP_W_KEEP;
+        (void)cp_mrc4_run(&m, was, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
+        CHECK(hypot((int8_t)out_cp[0], (int8_t)out_cp[1]) > 0.9 * level[CP_W_FRESH]);
+        /* what both cores share: the control block, then the stream's in the same 4 KiB, and the pieces in their buffer */
+        CHECK(sizeof(cp_ctrl_t) <= CP_STREAM_ADDR - CP_CTRL_ADDR && CP_STREAM_ADDR + sizeof(cp_stream_t) <= CP_CTRL_ADDR + 4096u);
+        CHECK(CP_STREAM_SLOTS * IQP_SMALL_BYTES <= CP_OUT_MAX && CP_OUT_ADDR + CP_OUT_MAX <= 0x611fe000u);
+        CHECK(sizeof(struct iqp_frame_hdr) + IQP_IQ8_MRC4_PRELUDE + 2u * IQP_SMALL_N + 4u <= IQP_SMALL_BYTES && IQP_SMALL_URB % IQP_SMALL_BYTES == 0u);
+    }
+
+    /* ---- antennas with noise of their own (as measured on a Goggles 3), a bias, turning phases: within 0.3 dB of the best
+     * sum there is, which weights by the signal alone miss by more than 1 dB; in pieces as the radio's ---- */
+    {
+        static const double noise2[4] = { 4.8, 14.0, 12.5, 9.5 }, amp2[4] = { 2.6, 2.2, 1.6, 2.4 };
+        double got = 0, first = 0, want = 0, plain = 0, ss = 0, sn = 0;
+        cp_mrc4_reset(&m);
+        rng = 0x0badcafeu;
+        for (int f = 0; f < 400; f++) {
+            double re[4], im[4];
+            for (int a = 0; a < 4; a++) { const double t = off[a] + f * 0.013 * (a - 1.5); re[a] = amp2[a] * cos(t); im[a] = amp2[a] * sin(t); }
+            for (int k = 0; k < (int)IQP_SMALL_N; k += (int)CP_W_STEP) {
+                const double phi = 6.283185307179586 * urand();
+                int8_t s[8];
+                for (int a = 0; a < 4; a++) {
+                    const double sd = sqrt(noise2[a] / 2);
+                    s[2 * a]     = (int8_t)floor(re[a] * cos(phi) - im[a] * sin(phi) + sd * grand() - 0.25);
+                    s[2 * a + 1] = (int8_t)floor(re[a] * sin(phi) + im[a] * cos(phi) + sd * grand() - 0.25);
+                }
+                buf[2 * k] = pack4(s[0], s[1], s[2], s[3]); buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
+            }
+            cp_mrc4_weights(&m, buf, IQP_SMALL_N, 2u, 3u);
+            if (f && f < 100) continue;
+            double yr = 0, yi = 0, n = 0;
+            for (int a = 0; a < 4; a++) {
+                yr += m.W[2 * a] * re[a] - m.W[2 * a + 1] * im[a]; yi += m.W[2 * a] * im[a] + m.W[2 * a + 1] * re[a];
+                n += (m.W[2 * a] * m.W[2 * a] + m.W[2 * a + 1] * m.W[2 * a + 1]) * noise2[a];
+            }
+            if (!f) first = 10 * log10((yr * yr + yi * yi) / n);
+            else got += 10 * log10((yr * yr + yi * yi) / n) / 300;
+        }
+        for (int a = 0; a < 4; a++) { const double S = amp2[a] * amp2[a]; want += S / noise2[a]; ss += S; sn += S * noise2[a]; }
+        want = 10 * log10(want); plain = 10 * log10(ss * ss / sn);
+        printf("unequal noise: %.2f dB, the best is %.2f, by the signal alone %.2f, in the first block %.2f\n", got, want, plain, first);
+        CHECK(first > plain - 0.5);
+        CHECK(got > want - 0.3 && got > plain + 0.5);
+    }
+
+    /* ---- a start with two strong antennas and two weak ones: the first block counts the strong ones ---- */
+    {
+        static const double lvl[4] = { 20, 20, 6, 3 };
+        rng = 0x0badcafeu;
+        for (int k = 0; k < (int)IQP_SMALL_N; k++) {
+            const double phi = 6.283185307179586 * urand();
+            int8_t s[8];
+            for (int a = 0; a < 4; a++) { s[2 * a] = clamp8(lvl[a] * cos(phi + off[a]) + grand()); s[2 * a + 1] = clamp8(lvl[a] * sin(phi + off[a]) + grand()); }
+            buf[2 * k] = pack4(s[0], s[1], s[2], s[3]); buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
+        }
+        cp_mrc4_reset(&m);
+        cp_mrc4_weights(&m, buf, IQP_SMALL_N, 2u, 0u);
+        double w[4];
+        for (int a = 0; a < 4; a++) w[a] = hypot(m.W[2 * a], m.W[2 * a + 1]);
+        printf("first weights %.0f %.0f %.0f %.0f of 20, 20, 6, 3\n", w[0], w[1], w[2], w[3]);
+        CHECK(w[0] > 2 * w[2] && w[1] > 2 * w[2] && w[2] > w[3]);
+    }
+
+    /* ---- a burst (a Wi-Fi beacon, far stronger than the signal and not the same on every antenna) spoils neither the blocks
+     * after it nor all of its own; one that stays is the signal ---- */
+    {
+        static const double lvl[4] = { 4.5, 5.0, 4.0, 7.0 }, burst[4] = { 11.0, 13.0, 42.0, 2.0 };
+        for (int len = 3; len <= 40; len += 37) {
+        double rms[2][2] = { { 0 } };
+        for (int with = 0; with < 2; with++) {
+            cp_mrc4_reset(&m);
+            rng = 0x13579bdfu;
+            for (int f = 0; f <= 50 + len; f++) {
+                for (int k = 0; k < (int)IQP_SMALL_N; k++) {
+                    const double phi = k * step * (6.283185307179586 / 256.0), g1 = grand(), g2 = grand();
+                    int8_t s[8];
+                    for (int a = 0; a < 4; a++) {
+                        const double B = with && f >= 50 && f < 50 + len ? burst[a] * 0.7 : 0.0;
+                        s[2 * a]     = clamp8(lvl[a] * cos(phi + off[a]) + B * g1 + 2.0 * grand());
+                        s[2 * a + 1] = clamp8(lvl[a] * sin(phi + off[a]) + B * g2 + 2.0 * grand());
+                    }
+                    buf[2 * k] = pack4(s[0], s[1], s[2], s[3]); buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
+                }
+                (void)cp_mrc4_run(&m, buf, IQP_SMALL_N, 2u, 0u, 1u, FG_TOP >> 4, out_cp, NULL, NULL);
+                if (f == 49 + len) rms[with][0] = tone_rms(phases(out_cp, IQP_SMALL_N), IQP_SMALL_N, step);
+                if (f == 50 + len) rms[with][1] = tone_rms(phases(out_cp, IQP_SMALL_N), IQP_SMALL_N, step);
+            }
+        }
+        printf("in a burst of %d %.1f, right after it %.1f, without one %.1f (1/256 turn)\n", len, rms[1][0], rms[1][1], rms[0][1]);
+        CHECK(rms[1][0] < 3.0 * rms[0][0] && rms[1][1] < 1.05 * rms[0][1]);
+        }
+        for (int k = 0; k < N; k++) { buf[2 * k] = pack4((int8_t)(k & 1 ? 90 : -90), 0, 1, 0); buf[2 * k + 1] = 0; }
+        for (int f = 0; f <= (int)CP_W_BURST; f++) (void)cp_mrc4_run(&m, buf, IQP_SMALL_N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
+        CHECK(hypot(m.W[0], m.W[1]) > 100.0);
+    }
+
     /* ---- a signal of a step or two loses nothing to the output's rounding ---- */
     {
         double fine[2];
@@ -210,97 +336,6 @@ int main(void)
         const int8_t *const r = v + 2 * m.ref;
         const int yi = (int8_t)out_cp[0], yq = (int8_t)out_cp[1];
         CHECK(yi * r[0] > 0 && yq * r[1] > 0 && abs(yi) > 50 && abs(yq) > 50);
-    }
-
-    /* ---- M2M4 noisy-antenna rejection: loud broadband noise on ant 0 must not dominate clean ant 1 ---- */
-    {
-        for (int k = 0; k < N; k++) {
-            const double phi = k * step * (6.283185307179586 / 256.0);
-            int8_t s[8];
-            s[0] = clamp8(48.0 * grand());
-            s[1] = clamp8(48.0 * grand());
-            s[2] = clamp8(30.0 * cos(phi + 0.7) + 3.0 * grand());
-            s[3] = clamp8(30.0 * sin(phi + 0.7) + 3.0 * grand());
-            s[4] = clamp8(12.0 * grand()); s[5] = clamp8(12.0 * grand());
-            s[6] = clamp8(12.0 * grand()); s[7] = clamp8(12.0 * grand());
-            buf[2 * k] = pack4(s[0], s[1], s[2], s[3]);
-            buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
-        }
-        cp_mrc4_reset(&m);
-        (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
-        (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
-        const double w_noisy = hypot(m.W[0], m.W[1]), w_clean = hypot(m.W[2], m.W[3]);
-        CHECK(w_clean > w_noisy * 3.0 && tone_rms(phases(out_cp, N), N, step) < 5.0);
-    }
-
-    /* ---- phase continuity when dominant antenna swaps from ant 0 to ant 2 (different phase offset) ---- */
-    {
-        cp_mrc4_reset(&m);
-        static uint8_t b0[2 * N], b1[2 * N];
-        for (int blk = 0; blk < 2; blk++) {
-            const double a0 = blk == 0 ? 55.0 : 12.0, a2 = blk == 0 ? 12.0 : 55.0;
-            for (int k = 0; k < N; k++) {
-                const double phi = (blk * N + k) * step * (6.283185307179586 / 256.0);
-                int8_t s[8] = {
-                    clamp8(a0 * cos(phi + 0.2) + 2.0 * grand()), clamp8(a0 * sin(phi + 0.2) + 2.0 * grand()),
-                    clamp8(20.0 * cos(phi - 1.0) + 2.0 * grand()), clamp8(20.0 * sin(phi - 1.0) + 2.0 * grand()),
-                    clamp8(a2 * cos(phi + 2.4) + 2.0 * grand()), clamp8(a2 * sin(phi + 2.4) + 2.0 * grand()),
-                    clamp8(15.0 * cos(phi - 2.1) + 2.0 * grand()), clamp8(15.0 * sin(phi - 2.1) + 2.0 * grand()),
-                };
-                buf[2 * k] = pack4(s[0], s[1], s[2], s[3]);
-                buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
-            }
-            (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, blk == 0 ? b0 : b1, NULL, NULL);
-        }
-        const int ph_end = phase8((int8_t)b0[2 * (N - 1)], (int8_t)b0[2 * (N - 1) + 1]);
-        const int ph_beg = phase8((int8_t)b1[0], (int8_t)b1[1]);
-        int diff = (ph_beg - ph_end - (int)step) & 255;
-        if (diff > 128) diff -= 256;
-        CHECK(abs(diff) < 18);
-    }
-
-    /* ---- dead/stuck antenna guard: constant DC rail on ant 0 must get zero weight against live ant 1 ---- */
-    {
-        for (int k = 0; k < N; k++) {
-            const double phi = k * step * (6.283185307179586 / 256.0);
-            int8_t s[8];
-            s[0] = 90; s[1] = -70; /* stuck DC rail: constant envelope would fool raw M2M4 */
-            s[2] = clamp8(30.0 * cos(phi + 0.5) + 4.0 * grand());
-            s[3] = clamp8(30.0 * sin(phi + 0.5) + 4.0 * grand());
-            s[4] = clamp8(8.0 * grand()); s[5] = clamp8(8.0 * grand());
-            s[6] = clamp8(8.0 * grand()); s[7] = clamp8(8.0 * grand());
-            buf[2 * k] = pack4(s[0], s[1], s[2], s[3]);
-            buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
-        }
-        cp_mrc4_reset(&m);
-        (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
-        CHECK(m.W[0] == 0 && m.W[1] == 0 && hypot(m.W[2], m.W[3]) > 80.0);
-        CHECK(tone_rms(phases(out_cp, N), N, step) < 7.0);
-    }
-
-    /* ---- common gain step down: noise floor scales down across all 4 chains immediately ---- */
-    {
-        cp_mrc4_reset(&m);
-        for (int blk = 0; blk < 2; blk++) {
-            const double sc = blk == 0 ? 1.0 : 0.25; /* -12 dB front-end AGC gain drop */
-            for (int k = 0; k < N; k++) {
-                const double phi = (blk * N + k) * step * (6.283185307179586 / 256.0);
-                int8_t s[8];
-                s[0] = clamp8(sc * (80.0 * cos(phi) + 8.0 * grand()));
-                s[1] = clamp8(sc * (80.0 * sin(phi) + 8.0 * grand()));
-                s[2] = clamp8(sc * (80.0 * cos(phi + 0.8) + 8.0 * grand()));
-                s[3] = clamp8(sc * (80.0 * sin(phi + 0.8) + 8.0 * grand()));
-                s[4] = clamp8(sc * (40.0 * grand())); s[5] = clamp8(sc * (40.0 * grand()));
-                s[6] = clamp8(sc * (40.0 * grand())); s[7] = clamp8(sc * (40.0 * grand()));
-                buf[2 * k] = pack4(s[0], s[1], s[2], s[3]);
-                buf[2 * k + 1] = pack4(s[4], s[5], s[6], s[7]);
-            }
-            (void)cp_mrc4_run(&m, buf, N, 2u, 0u, 0u, FG_TOP >> 4, out_cp, NULL, NULL);
-        }
-        /* Even on the very first block after the -12 dB gain drop, clean ants 0+1 must beat noise ants 2+3 */
-        const double w_good = hypot(m.W[0], m.W[1]) + hypot(m.W[2], m.W[3]);
-        const double w_bad = hypot(m.W[4], m.W[5]) + hypot(m.W[6], m.W[7]);
-        CHECK(w_good > w_bad * 3.0 && tone_rms(phases(out_cp, N), N, step) < 5.0);
     }
 
     if (fails) return 1;

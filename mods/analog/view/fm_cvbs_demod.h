@@ -25,8 +25,6 @@
 
 #include <stddef.h>
 #include <stdint.h>
-#include "smart_color.h"
-#include "fusion_pq.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -53,7 +51,39 @@ typedef enum {
 #define CVBS_CLICK_OFF      0
 #define CVBS_CLICK_SPIKES   1   /* one sample of frequency far outside both neighbours: their mean */
 #define CVBS_CLICK_IMPULSES 2   /* one sample of phase whose steps in and out disagree: midway */
-#define CVBS_CLICK_HYBRID   3   /* G3 Fusion: phase impulses first, then frequency spike suppression */
+
+/* NTSC colour reference followed over lines. 0 (A/B tests only): on a weak signal as on a strong one, the mean of two
+ * lines' bursts. */
+#ifndef CVBS_BURST_REF
+#define CVBS_BURST_REF 1
+#endif
+
+typedef struct {
+    int      known;            /* 0 nothing, 1 the drift, 2 the phase too */
+    uint32_t line;             /* line_ctr of the last burst */
+    /* Kalman filter, in the frame of the free-running oscillator */
+    float    c, s;             /* e^{j (phase + sway)}: where this line's burst was expected */
+    float    step;             /* rad: what it said, still to be turned */
+    float    drift, sway;      /* rad a line, rad */
+    float    p00, p01, p02, p11, p12, p22;  /* covariance of phase, drift, sway */
+    float    ia;               /* 1 / the burst's amplitude (in spans) */
+    float    tip;              /* smoothed sync-tip noise */
+    float    along;            /* the bursts' share along the reference, over some 16 lines */
+    float    gain;             /* colour strength, 0..1 */
+    int      on;               /* there is a burst, and the reference is on it */
+    /* The sums over 8 lines, and what they say without the filter (burst_block()) */
+    uint32_t s0;               /* first line of the present sum; its lines, and those that count */
+    int      n, good;
+    float    sr, si, sz;       /* sums: the burst, and its part along the reference */
+    uint32_t b0;               /* the last sum's first line, mean and whether it followed the one before */
+    float    br, bi;
+    int      run;
+    int      blocks, pairs;    /* sums taken into the means below (to 16, on a clean signal 4) */
+    float    turn_r, turn_i;   /* mean of sum x conj(the sum before): 8 lines' drift, and the amplitude squared */
+    float    turn;             /* ... as rad a line */
+    float    power, mr, mi, mz;  /* means of |sum|^2, of the sums turned along with `turn`, of the part along the reference */
+    int      lost, off;        /* sums in a row that contradict the filter's phase, its drift */
+} cvbs_burst_ref_t;
 
 typedef struct {
     /* Configuration */
@@ -61,12 +91,8 @@ typedef struct {
     int      enable_color;     /* 1 = quadrature chroma + color killer, 0 = luma only */
     int      invert_fm;        /* 0 = standard FPV (sync = lower freq), 1 = inverted */
     int      despike;          /* click filter of the phase8 path: CVBS_CLICK_* (default CVBS_CLICK_SPIKES) */
-    int      steady_black;     /* 1 = field-median steady black level instead of per-line back porch */
+    int      steady_black;     /* 1 = each line takes the smoothed blanking level instead of its own back porch's */
     int      flywheel;         /* 1 = line and field flywheel (pulses only where predicted; default), 0 = any pulse */
-    int      smart_color;      /* 1 = Raven SmartColor + 2nd-order burst flywheel (default), 0 = legacy 2-line */
-    int      narrow_bw;        /* 1 = 10 MHz reception (SmartColor single-sideband burst curve), 0 = 20 MHz */
-    int      adaptive_pq;      /* CVBS_PQ_OFF / CVBS_PQ_AUTO (default) / CVBS_PQ_RESCUE */
-    int      ntsc_setup;       /* CVBS_SETUP_AUTO (default) / CVBS_SETUP_0 / CVBS_SETUP_75 */
     cvbs_std_t force_std;      /* CVBS_STD_AUTO, NTSC, or PAL */
 
     /* Discriminator state */
@@ -109,6 +135,14 @@ typedef struct {
 #endif
     int      out_h;            /* 240 for NTSC, 288 for PAL */
     uint8_t  line_noise[288];  /* per line drawn: its longest stretch of noise, in 64 samples (4.2 us) */
+    uint8_t  click[CVBS_OUT_H_MAX][CVBS_OUT_W / 8];  /* per line drawn: pixels within 2 of a step over a quarter turn, a bit each */
+    int      lost_run;         /* lines in a row with under half a sync pulse */
+    int      late_core;         /* set by the user: faint colour of a weak signal is left in, and line_colour says how noisy it is */
+    uint8_t  line_colour[CVBS_OUT_H_MAX];        /* per line drawn: its colour's spread by noise, in 1/4 codes; 0: nothing to take out */
+    uint8_t  line_core[CVBS_OUT_H_MAX];          /*   and the codes to take off where it is not averaged */
+    uint8_t  wk_spread, wk_core;
+    uint8_t  line_lost[CVBS_OUT_H_MAX];          /* 1: nothing of the transmitter in this line, its sync pulse is not there (a strong Wi-Fi frame) */
+    uint8_t  tip_noise[CVBS_OUT_H_MAX];  /* per line drawn: the sync tip's noise in luma codes, x4 (the picture's noise, for field_calm) */
 
     /* Telemetry / lock diagnostics */
     uint32_t hsync_count;
@@ -158,6 +192,9 @@ typedef struct {
     int      sync_h_n;
     float    blank_ref;        /* smoothed blanking level; 0 lines: not known */
     int      blank_n;
+    float    lv_sync, lv_blank;  /* steady_black: sync height and blanking learnt only from clean lines whose sync the flywheel found */
+    int      lv_n;               /* lines learnt from, to 16 (then slowly); 0: not known, the levels above are used */
+    int      lv_win, lv_pass;    /* lines of the current two fields, and how many of them could teach */
     float    lo_rot_c;         /* e^{-j w_sc T}: phase of the free-running LO at the start of this line */
     float    lo_rot_s;
     uint32_t line_ctr;         /* free-running line counter (never reset, keeps PAL parity across fields) */
@@ -175,6 +212,26 @@ typedef struct {
     uint32_t pal_prev_line;
     int16_t  comb_lo[2][2][CVBS_LINE_MAX];      /* line comb, per standard: lo_cos, lo_sin in Q15 */
     int16_t  comb_fir[CVBS_COMB_K + 1];         /* video low-pass after it, as fir_c */
+    int16_t  comb_eq[CVBS_COMB_K + 1];          /* ... as it is at a strong signal */
+    /* Weak signal: luma and colour bandwidth follow the noise (weak_field() in fm_cvbs_demod.c) */
+    uint16_t wk_hist[64];      /* this field's tip_noise, in steps of 4 */
+    uint16_t wk_n;
+    int      wk;               /* the last field's median tip_noise while narrowing, 0: the strong-signal path */
+    int      wk_across, wk_down, wk_tip, wk_lv;
+    uint8_t  wk_gain[64];                       /* colour coring: gain, 255 = all, by the colour's strength in steps of 2 codes */
+    float    hidden_noise;     /* noise that was taken out before the phase (follow.h), rms rad a sample: counts as the tips' own here */
+    int      no_weak;          /* weak_picture off: the strong-signal path at any noise */
+    int16_t  wk_acc[2][CVBS_CHROMA_MAX];        /* colour mean down the lines: R and B offsets */
+    uint32_t wk_acc_line;
+    int      wk_acc_ok;
+#if CVBS_BURST_REF
+    cvbs_burst_ref_t br;       /* NTSC: the burst's phase followed over lines (burst_ref()) */
+#else
+    float    kb_r, kb_i, kb_amp;                /* NTSC burst smoothed over lines, in the LO frame */
+    float    kb_pr, kb_pi, kb_wr, kb_wi;        /* ... the last line's burst, and the mean turn from line to line */
+    uint32_t kb_line;
+    int      kb_on;
+#endif
     int16_t  comb_prev[2][2][CVBS_LINE_MAX];    /* chroma of the last even and odd line, burst phase removed */
     uint32_t comb_line[2];
     int      comb_valid[2];
@@ -188,11 +245,10 @@ typedef struct {
     int16_t  pend[32];          /* input samples (I/Q pairs) waiting for a full group of 16 */
     int      pend_n;
     uint8_t  ph_prev;           /* fm_cvbs_process_phase8(): previous phase sample */
-    int8_t   hyb_prev_d;        /* CVBS_CLICK_HYBRID: previous raw phase delta for local baseline */
     int16_t  spk_prev;          /* last discriminator sample of the previous block, as received */
     int      spk_have;
     int8_t   imp_e;             /* CVBS_CLICK_IMPULSES: the correction of the previous block's last phase */
-    uint8_t  ph_pend[20];       /*   ... and samples waiting for a full group of 16 (+lookahead) */
+    uint8_t  ph_pend[16];       /*   ... and samples waiting for a full group of 16 */
     int      ph_pend_n;
     int      dec;               /* sync path decimation factor (1, 2, 4 or 8) */
     int      dec_log2;
@@ -216,6 +272,7 @@ typedef struct {
     float    h_q;               /* locked: share of recent lines whose sync came in the window */
     int      h_low;             /* locked: lines in a row with the share of syncs in the window under 0.4 */
     int      h_lines;           /* line syncs taken since the lock (to 1024) */
+    int      std_hold;          /* lines left that a long lock on the detected standard's line period is trusted */
     int      h_conf;            /* acquiring: line syncs in a row one period apart */
     int      cand_hits;         /* locked: line syncs in a row at another phase ... */
     float    cand_err;          /*   ... that phase, from the predicted line start */
@@ -229,15 +286,16 @@ typedef struct {
     float    v_len;             /* lines from one field sync to the next */
     int      v_cand;            /* field syncs in a row outside the window, a field apart */
     double   v_cand_at;         /*   ... where the last one was (line_ctr + fraction) */
+    /* the field sync of a weak signal, by its half lines (half_line_field) */
+    float    vh[16];            /* how far under blanking the last half lines are, in sync heights, by half line & 15 */
+    uint32_t vh_line;           /* the line they end with */
+    int      vh_n;              /* so many of them, one after the other */
+    float    vw_best;           /* the likeliest field sync of the last few half lines: how likely, */
+    uint32_t vw_at;             /*   and its first half line (2 * line_ctr + half) */
+    uint32_t vw_last;           /* the last one found */
+    int      vw_hits;           /* found a field apart in a row, and not where the lock has them */
     int      fly_mode;          /* the flywheel setting the state above was built with */
     float    vs_frac;           /* where in its line the last V-sync was detected (0..1 of a line) */
-
-    /* ---- G3 Fusion unified DSP state (ported from Raven) ---- */
-    tg_smart_color_t sc;        /* SmartColor ACC + 2nd-order burst flywheel */
-    tg_med_ref_t     med_blank; /* field IQM blanking level reference */
-    tg_med_ref_t     med_span;  /* field IQM video span (sync height) reference */
-    tg_ntsc_black_t  ntsc_black;/* automatic 0 IRE / 7.5 IRE NTSC setup detector */
-    tg_pq_t          pq;        /* live SNR meter + adaptive 7-tap Gaussian luma PQ */
 } fm_cvbs_demod_t;
 
 /* Initialize demodulator state for a given sample rate (e.g. 15360000 or 7680000). */
@@ -266,6 +324,11 @@ int fm_cvbs_process_phase8(fm_cvbs_demod_t *d, const uint8_t *ph, uint32_t count
  * the gap keep what the previous field drew. For any of the entry points. Returns the
  * number of fields that ended inside the gap. */
 int fm_cvbs_skip(fm_cvbs_demod_t *d, uint32_t count);
+
+/* Where the present field is, with the flywheel locked: how many samples before the end of those given so far its line 0
+ * began (the vertical blanking's, 20 lines before the first one drawn with NTSC, 23 with PAL), and from one field to the
+ * next. Returns 0, and changes nothing, while that is not known. */
+int fm_cvbs_field(const fm_cvbs_demod_t *d, int32_t *ago, float *period);
 
 #ifdef __cplusplus
 }

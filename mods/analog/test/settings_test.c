@@ -25,8 +25,8 @@ static int second_field(int temporal) {
     static calm_t m;
     static field_t f;
     analog_settings_t s = from(temporal ? "temporal_filter=1\n" : "temporal_filter=0\n");
-    int despike = 1, steady = 0, lowpass = 0, fly = 1;
-    settings_apply(&s, &despike, &steady, &g_calm, &lowpass, &fly, &g_hold_lost);
+    int despike = 1, steady = 0, lowpass = 0, follow = 0, fly = 1;
+    settings_apply(&s, &despike, &steady, &g_calm, &lowpass, &follow, &fly, &g_hold_lost);
     memset(&m, 0, sizeof m);
     memset(&f, 0, sizeof f);
     f.h = 240;
@@ -42,9 +42,9 @@ static int second_field(int temporal) {
 static int click(int on) {
     static fm_cvbs_demod_t d;
     analog_settings_t s = from(on ? "click_filter=Single samples\n" : "click_filter=Off\n");
-    int calm = 1, lowpass = 0, hold = 1;
+    int calm = 1, lowpass = 0, follow = 0, hold = 1;
     memset(&d, 0, sizeof d);
-    settings_apply(&s, &d.despike, &d.steady_black, &calm, &lowpass, &d.flywheel, &hold);
+    settings_apply(&s, &d.despike, &d.steady_black, &calm, &lowpass, &follow, &d.flywheel, &hold);
     int16_t x[9] = { 0, 100, 0, -100, 20000, -100, 0, 100, 0 };
     despike_q13(&d, x, 8, NULL);
     return x[4];
@@ -53,20 +53,22 @@ static int click(int on) {
 int main(void) {
     analog_settings_t s;
     settings_read("/nonexistent/analog.conf", &s);
-    CHECK(s.wide == 1 && s.combine == 2 && s.click_filter == CVBS_CLICK_HYBRID && s.temporal == 1 && s.shape == PIC_SHAPE_43);
-    CHECK(s.channel_filter == 1 && s.steady_black == 1 && s.flywheel == 1 && s.hold_lost == 1);
-    CHECK(s.smart_color == 1 && s.adaptive_pq == CVBS_PQ_AUTO && s.ntsc_setup == CVBS_SETUP_AUTO);
+    CHECK(s.wide == TG_TUNE_WIDE_DEFAULT && s.combine == TG_ANTS_DEFAULT && s.click_filter == CVBS_CLICK_IMPULSES && s.temporal == 1 && s.shape == PIC_SHAPE_43);
+    CHECK(s.channel_filter == 1 && s.steady_black == 1 && s.flywheel == 1 && s.hold_lost == 1 && s.weak_picture == 1);
+    CHECK(s.weak_recovery == 0);        /* not tried on the goggles yet */
     CHECK(s.hud_side == 3 && s.hud_vpos == 2 && s.hud_size == 1);
-    CHECK(s.cp_offload == 1);
+    CHECK(s.cp_offload == TG_CAPS_CP);
     s = from("cp_offload=0\n");
     CHECK(s.cp_offload == 0);
     s = from("record_fields=1\nbandwidth=20 MHz\nclick_filter=Off\ntemporal_filter=0\n");
-    CHECK(s.wide == 1 && s.click_filter == 0 && s.temporal == 0 && s.combine == 2);
+    CHECK(s.wide == 1 && s.click_filter == 0 && s.temporal == 0 && s.combine == TG_ANTS_DEFAULT);
     CHECK(s.shape == PIC_SHAPE_43);
     s = from("picture_shape=16:9\n");
     CHECK(s.shape == PIC_SHAPE_169);
     s = from("picture_shape=Native 2x\n");
     CHECK(s.shape == PIC_SHAPE_2X);
+    s = from("picture_shape=Small\n");
+    CHECK(s.shape == PIC_SHAPE_SMALL);
     s = from("picture_shape=4:3\n");
     CHECK(s.shape == PIC_SHAPE_43);
     s = from("picture_shape=2:1\n");
@@ -74,49 +76,41 @@ int main(void) {
     s = from("bandwidth=20 MHz\nantennas=Two combined\n");
     CHECK(s.wide == 1 && s.combine == 1);
     s = from("antennas=All four\n");
-    CHECK(s.combine == 2);
+    CHECK(s.combine == TG_ANTS_ALL);
     s = from("antennas=Best one\n");
     CHECK(s.combine == 0);
     s = from("bandwidth=10 MHz\nclick_filter=Single samples\n");
     CHECK(s.wide == 0 && s.click_filter == 1 && s.temporal == 1);
     s = from("bandwidth=\nantennas=x\nclick_filter=x\n");
-    CHECK(s.wide == 1 && s.combine == 2 && s.click_filter == CVBS_CLICK_HYBRID);
+    CHECK(s.wide == TG_TUNE_WIDE_DEFAULT && s.combine == TG_ANTS_DEFAULT && s.click_filter == CVBS_CLICK_IMPULSES);
 
     /* the old 0/1 are not among click_filter's choices: the default, as Settings shows it */
     s = from("click_filter=0\n");
-    CHECK(s.click_filter == CVBS_CLICK_HYBRID);
+    CHECK(s.click_filter == CVBS_CLICK_IMPULSES);
     s = from("click_filter=1\n");
-    CHECK(s.click_filter == CVBS_CLICK_HYBRID);
+    CHECK(s.click_filter == CVBS_CLICK_IMPULSES);
 
-    /* click_filter choices and G3 Fusion merged Raven DSP switches */
+    /* click_filter's third choice and the switches (on unless set off) */
     CHECK(s.channel_filter == 1 && s.steady_black == 1);
-    s = from("channel_filter=0\nsteady_black=0\nsync_flywheel=0\nhold_lost_lines=0\n");
-    CHECK(s.channel_filter == 0 && s.steady_black == 0 && s.flywheel == 0 && s.hold_lost == 0);
+    s = from("channel_filter=0\nsteady_black=0\nsync_flywheel=0\nhold_lost_lines=0\nweak_picture=0\n");
+    CHECK(s.channel_filter == 0 && s.steady_black == 0 && s.flywheel == 0 && s.hold_lost == 0 && s.weak_picture == 0);
     s = from("click_filter=Phase impulses\nchannel_filter=1\nsteady_black=1\n");
     CHECK(s.click_filter == CVBS_CLICK_IMPULSES && s.channel_filter == 1 && s.steady_black == 1);
-    s = from("click_filter=Hybrid (Fusion)\n");
-    CHECK(s.click_filter == CVBS_CLICK_HYBRID);
     s = from("click_filter=Off\n");
     CHECK(s.click_filter == CVBS_CLICK_OFF);
     s = from("click_filter=Single samples\n");
     CHECK(s.click_filter == CVBS_CLICK_SPIKES);
-    s = from("smart_color=0\nadaptive_pq=Rescue\nntsc_setup=0 IRE\nbandwidth=10 MHz\n");
-    CHECK(s.smart_color == 0 && s.adaptive_pq == CVBS_PQ_RESCUE && s.ntsc_setup == CVBS_SETUP_0 && s.wide == 0);
     {
-        int sc = 1, pq = 0, ns = 2, nb = 0;
-        settings_apply_fusion(&s, &sc, &pq, &ns, &nb);
-        CHECK(sc == 0 && pq == CVBS_PQ_RESCUE && ns == CVBS_SETUP_0 && nb == 1);
-    }
-    s = from("adaptive_pq=Off\nntsc_setup=7.5 IRE\n");
-    CHECK(s.adaptive_pq == CVBS_PQ_OFF && s.ntsc_setup == CVBS_SETUP_75);
-    {
-        int despike = 0, steady = 0, calm = 1, lowpass = 0, fly = 0, hold = 0;
+        int despike = 0, steady = 0, calm = 1, lowpass = 0, follow = 0, fly = 0, hold = 0;
         s = from("click_filter=Phase impulses\nchannel_filter=1\nsteady_black=1\n");
-        settings_apply(&s, &despike, &steady, &calm, &lowpass, &fly, &hold);
+        settings_apply(&s, &despike, &steady, &calm, &lowpass, &follow, &fly, &hold);
         CHECK(despike == CVBS_CLICK_IMPULSES && steady == 1 && lowpass == 1 && fly == 1 && hold == 1);
         s = from("sync_flywheel=0\nhold_lost_lines=0\n");
-        settings_apply(&s, &despike, &steady, &calm, &lowpass, &fly, &hold);
-        CHECK(fly == 0 && hold == 0);
+        settings_apply(&s, &despike, &steady, &calm, &lowpass, &follow, &fly, &hold);
+        CHECK(fly == 0 && hold == 0 && follow == 0);
+        s = from("weak_recovery=1\n");
+        settings_apply(&s, &despike, &steady, &calm, &lowpass, &follow, &fly, &hold);
+        CHECK(follow == 1);
     }
 
     const int mixed = second_field(1), plain = second_field(0);

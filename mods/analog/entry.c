@@ -10,8 +10,7 @@
  *   already analog         the channel list, through the menu's launch
  *                          request, exactly as a tap starts an app
  *   a channel remembered   tune it at once: one set-mode line, no UI
- *   nothing remembered     search (all, or common per scan_bands) + the
- *                          list, which waits out the search with feedback
+ *   nothing remembered     open the channel matrix right away (no forced scan)
  *
  * The analog radio is a separate process (view/service.c): everything here is
  * its command files, the same protocol channels.c shows (see that file for the
@@ -38,6 +37,7 @@
 
 #include "files_lock.h"
 #include "tg.h"
+#include "tg_analog_contract.h"
 #include "tg_request.h"
 #include "tg_status.h"
 #include "entry.h"
@@ -48,13 +48,22 @@
 #define ENTER_FRESH_MS 5000
 #define POLL_MS 250
 #define START_AFTER_S 5
+/* Analog that was on last waits this long past START_AFTER_S for the UI to have its aircraft type
+ * (stock_ui_type_known): taken before it asked, the radio leaves the UI without one, and OK opens no menu. */
+#define TYPE_WAIT_S 15
+
+/* 1: take the radio now, after `waited` rounds past START_AFTER_S */
+static int resume_due(int waited, int type_known)
+{
+    return type_known || waited >= TYPE_WAIT_S * 1000 / POLL_MS;
+}
 
 /* Standard 5.8 GHz band letters (channels.c has the full table). */
 static const char *const BANDS[11] = { "A","B","E","F","R","L","D","U","O","H","X" };
 
 /* ---- the decision, over the files' contents (host-tested) --------------- */
 
-typedef enum { E_NOTHING = 0, E_TUNE, E_LIST, E_SEARCH } entry_act_t;
+typedef enum { E_NOTHING = 0, E_TUNE, E_LIST } entry_act_t;
 
 typedef struct { int mode, locked, band, channel, freq, scan_bands; } econf_t;
 
@@ -110,7 +119,7 @@ static entry_act_t decide(const char *conf, int flying, long enter_age_ms)
     conf_load(&c, conf);
     if (c.mode) return E_LIST;
     if (c.locked) return E_TUNE;
-    return E_SEARCH;
+    return E_LIST;
 }
 
 /* What the service is needed for, when none runs. `last`: the last command
@@ -175,6 +184,9 @@ static int home_text(char *out, size_t n, const char *self, const char *conf, co
         snprintf(detail, sizeof detail, "%s", chan);
     } else if (!strncmp(status, "state=searching\n", 16)) {
         tone = AMBER; value = "Searching"; shortv = "Search";
+        snprintf(detail, sizeof detail, "%s", c.scan_bands ? "Common bands" : "All channels");
+    } else if (!strncmp(status, "state=live\n", 11)) {
+        tone = AMBER; value = "Live Spectrum"; shortv = "Live";
         snprintf(detail, sizeof detail, "%s", c.scan_bands ? "Common bands" : "All channels");
     } else if (!strncmp(status, "state=searched\n", 15)) {
         tone = BLUE; value = "Pick a channel"; shortv = "Pick";
@@ -244,7 +256,7 @@ static int64_t wall_ms(void)
 static const tg_host *H;
 static char g_dir[96], g_cmd[192], g_conf[192], g_status[192];
 static char g_enter[192], g_menu[192], g_launch[192], g_leave[192];
-static char g_flying[192], g_dvr[192];
+static char g_flying[192], g_rec[192], g_rec_taken[200], g_dvr[192];
 static char g_lock[192], g_radio[192], g_view[300], g_hook[300], g_out[300], g_home[300];
 
 /* One consumed press. Returns 0 on a clean decision, -1 when nothing should
@@ -290,18 +302,10 @@ static int entry_step(void)
         return -1;
     case E_LIST:
         if (launch_app(g_launch, NULL) == 0) {
-            TG_LOG(H, TG_INFO, "entry: already analog, the channel list");
+            TG_LOG(H, TG_INFO, "entry: %s, the channel list", c.mode ? "already analog" : "first entry");
             return 0;
         }
         TG_LOG(H, TG_WARN, "entry: the launch request could not be written");
-        return -1;
-    case E_SEARCH:
-        snprintf(line, sizeof line, "search %s", c.scan_bands ? "common" : "all");
-        if (cmd_append(g_cmd, line) == 0 && launch_app(g_launch, "--entry-search") == 0) {
-            TG_LOG(H, TG_INFO, "entry: nothing remembered, %s + the list", line);
-            return 0;
-        }
-        TG_LOG(H, TG_WARN, "entry: the search command could not be written");
         return -1;
     }
     return -1;
@@ -331,21 +335,22 @@ static int service_runs(void)
 }
 
 /* As the menu starts an app: not our child, its own session, and without our
- * preloads. Its messages go to a file that starts anew with it. */
+ * preloads. Its messages go to a file that starts anew with it; O_APPEND so that no writer's own offset can overwrite. */
 static void service_start(void)
 {
     extern char **environ;
     static char *env[256];
     int n = 0;
     for (int i = 0; environ[i] && n < 255; i++)
-        if (strncmp(environ[i], "LD_PRELOAD=", 11) && strncmp(environ[i], "TG_", 3)) env[n++] = environ[i];
+        if (strncmp(environ[i], "LD_PRELOAD=", 11) &&
+            (strncmp(environ[i], "TG_", 3) || !strncmp(environ[i], "TG_CURRENT_DIR=", 15))) env[n++] = environ[i];
     env[n] = NULL;
     char *argv[] = { g_view, (char *)"serve", g_hook, NULL };
     pid_t pid = fork();
     if (pid == 0) {
         if (fork() != 0) _exit(0);
         setsid();
-        int nul = open("/dev/null", O_RDWR), out = open(g_out, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        int nul = open("/dev/null", O_RDWR), out = open(g_out, O_WRONLY | O_CREAT | O_APPEND, 0644);
         if (nul >= 0) dup2(nul, 0);
         if (out < 0) out = nul;
         if (out >= 0) { dup2(out, 1); dup2(out, 2); }
@@ -375,21 +380,44 @@ static void refuse_start(const char *last, int ours)
 #define STARTS_MAX 20
 static int works(const char *status)
 {
-    return !strncmp(status, "state=viewing\n", 14) || !strncmp(status, "state=searched\n", 15);
+    return !strncmp(status, "state=viewing\n", 14) || !strncmp(status, "state=searched\n", 15)
+        || !strncmp(status, "state=live\n", 11);
+}
+
+static int status_changed(const char *path, const struct stat *before)
+{
+    struct stat now;
+    if (stat(path, &now) != 0) return 0;
+    return now.st_ino != before->st_ino || now.st_size != before->st_size ||
+           now.st_mtim.tv_sec != before->st_mtim.tv_sec || now.st_mtim.tv_nsec != before->st_mtim.tv_nsec;
+}
+
+static int clean_exit_ack(const char *status, int changed)
+{
+    return changed && (works(status) || !strncmp(status, "state=digital\n", 14));
 }
 
 static void service_step(void)
 {
     static char text[65536], conf[8192], status[512];
-    static int quiet, starts;
+    static int quiet, starts, have_st;
+    static struct stat started_st;
     char last[96], boot[64], mark[64], line[64];
     if (quiet > 0) { quiet--; return; }
+    if (starts && !service_runs() && have_st && status_changed(g_status, &started_st) &&
+        read_file(g_status, status, sizeof status) > 0 && clean_exit_ack(status, 1)) {
+        starts = 0;
+        have_st = 0;
+    }
     int cmd = read_file(g_cmd, text, sizeof text) > 0;
     int ours = read_file(g_radio, mark, sizeof mark) > 0 &&
                read_file("/proc/sys/kernel/random/boot_id", boot, sizeof boot) > 0 && !strcmp(mark, boot);
     if (!cmd && !ours) return;
     if (service_runs()) {
-        if (starts && read_file(g_status, status, sizeof status) > 0 && works(status)) starts = 0;
+        if (starts && read_file(g_status, status, sizeof status) > 0 && works(status)) {
+            starts = 0;
+            have_st = 0;
+        }
         return;
     }
     last_line(cmd ? text : "", last, sizeof last);
@@ -423,6 +451,8 @@ static void service_step(void)
         if (starts == STARTS_MAX + 1) TG_LOG(H, TG_ERROR, "the radio's service does not stay; no more starts");
         return;
     }
+    if (stat(g_status, &started_st) != 0) memset(&started_st, 0, sizeof started_st);
+    have_st = 1;
     TG_LOG(H, TG_INFO, "starting the radio's service");
     service_start();
     quiet = 8;             /* 2 s: until it holds its lock */
@@ -434,7 +464,7 @@ static void no_signal(const char *status, char *out, size_t n)
     const char *ch = kv_find(status, "channel");
     out[0] = 0;
     if (strncmp(status, "state=viewing\n", 14) || kv_int(status, "video", 1)) return;
-    snprintf(out, n, "No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in More > tinkerglass > Mods > Analog FPV",
+    snprintf(out, n, "No video signal on %.*s (%d MHz). Check the video transmitter or select another channel in " ANALOG_PAGE,
              ch ? (int)strcspn(ch, "\n") : 0, ch ? ch : "", kv_int(status, "freq_mhz", 0));
 }
 
@@ -442,11 +472,22 @@ static void no_signal(const char *status, char *out, size_t n)
  * left, in case it never does. */
 static int g_coming;
 
+/* Another mod's request file, consumed; anything but "on" and "off" asks nothing */
+static int rec_request(void)
+{
+    char v[8];
+    /* taken before it is read: one that replaces it meanwhile is the next round's */
+    if (rename(g_rec, g_rec_taken)) return REC_ASK_NONE;
+    const long n = read_file(g_rec_taken, v, sizeof v);
+    remove(g_rec_taken);        /* a directory too: it would stop the next one */
+    return n == 2 && !memcmp(v, "on", 2) ? REC_ASK_START : n == 3 && !memcmp(v, "off", 3) ? REC_ASK_STOP : REC_ASK_NONE;
+}
+
 /* <analog_dir>/dvr.rec: CLOCK_MONOTONIC in ms at which DJI's recorder started, for view/flight_log.h */
 static void dvr_step(int on)
 {
-    static int was = -1;            /* the first time also clears what an earlier run left */
-    const int now = on && record_rolling();
+    static int was = -1;
+    const int now = on && record_runs();
     if (now == was) return;
     if (now) {
         char tmp[200];
@@ -477,6 +518,7 @@ static void stock_ui_step(void)
     }
     if (g_coming > 0) g_coming--;
     stock_ui_set(on || g_coming > 0, connecting, battery, msg);
+    record_request(rec_request());
     record_step(on, have ? status : NULL);
     dvr_step(on);
 }
@@ -538,7 +580,8 @@ static void *worker(void *arg)
 {
     econf_t c;
     (void)arg;
-    if (was_analog(&c)) g_coming = (START_AFTER_S + 5) * 1000 / POLL_MS;
+    const int resume = was_analog(&c);
+    if (resume) g_coming = (START_AFTER_S + TYPE_WAIT_S + 5) * 1000 / POLL_MS;
     /* The stock service starts the radio itself at this time; taking it away
      * in the middle only costs another start, but there is no hurry either. */
     for (int i = 0; i < START_AFTER_S * 4; i++) {
@@ -547,6 +590,19 @@ static void *worker(void *arg)
         home_step();
         usleep(POLL_MS * 1000);
     }
+    int waited = 0;
+    for (; resume && !resume_due(waited, stock_ui_type_known()); waited++) {
+        stock_ui_step();
+        flying_step();
+        home_step();
+        usleep(POLL_MS * 1000);
+    }
+    if (resume) {               /* the rounds it did not wait no longer hold the UI as analog */
+        g_coming -= TYPE_WAIT_S * 1000 / POLL_MS - waited;
+        if (g_coming < 0) g_coming = 0;
+    }
+    if (resume && !stock_ui_type_known()) TG_LOG(H, TG_WARN, "the UI has no aircraft type after %d s: analog takes the radio all the same", START_AFTER_S + TYPE_WAIT_S);
+    else if (waited) TG_LOG(H, TG_INFO, "waited %d ms for the UI's aircraft type", waited * POLL_MS);
     service_resume();
     for (;;) {
         flying_step();
@@ -565,7 +621,7 @@ static void entry_run_paths(const tg_host *host, const char *fallback)
     char run[200];
     const int have_run = host->path(TG_PATH_KIND_RUN, NULL, run, sizeof run) > 0;
     if (have_run) snprintf(g_home, sizeof g_home, "%s/" TG_HOME_STATUS, run);
-    snprintf(g_out, sizeof g_out, "%s/service.log", have_run ? run : fallback);
+    snprintf(g_out, sizeof g_out, "%s/" TG_SERVICE_LOG_FILE, have_run ? run : fallback);
 }
 
 int analog_entry_start(const tg_host *host)
@@ -584,13 +640,17 @@ int analog_entry_start(const tg_host *host)
     entry_run_paths(H, g_dir);
     char files[200];
     H->path(TG_PATH_KIND_FILES, NULL, files, sizeof files);
-    snprintf(g_view, sizeof g_view, "%s/bin/analog_view", files);
+    if (TG_PATHS_VIEW_BIN[0] == '/') snprintf(g_view, sizeof g_view, "%s", TG_PATHS_VIEW_BIN);
+    else snprintf(g_view, sizeof g_view, "%s/%s", files, TG_PATHS_VIEW_BIN);
     snprintf(g_hook, sizeof g_hook, "%s/assets/radio_hook.bin", files);
     snprintf(g_flying, sizeof g_flying, "%s/" FILES_FLYING, g_dir);
-    snprintf(g_dvr, sizeof g_dvr, "%s/dvr.rec", g_dir);
     unlink(g_flying);
-    unlink(g_dvr);
     unlink(g_leave);      /* a marker from a UI that died unclaimed is stale */
+    snprintf(g_rec, sizeof g_rec, "%s/" TG_RECORD_REQUEST_FILE, g_dir);
+    snprintf(g_rec_taken, sizeof g_rec_taken, "%s.taken", g_rec);
+    unlink(g_rec);        /* so is a request */
+    snprintf(g_dvr, sizeof g_dvr, "%s/dvr.rec", g_dir);
+    unlink(g_dvr);
     pthread_t th;
     pthread_attr_t a;
     pthread_attr_init(&a);
@@ -607,7 +667,9 @@ entry_act_t test_decide(const char *conf, int flying, long age) { return decide(
 service_act_t test_service(const char *cmds, int ours, int flying, const char *conf) { char l[96]; last_line(cmds, l, sizeof l); return decide_service(l, ours, flying, conf); }
 int test_wants_screen(const char *cmds, int ours, const char *conf) { char l[96]; last_line(cmds, l, sizeof l); return wants_screen(decide_service(l, ours, 0, conf), l); }
 int test_works(const char *status) { return works(status); }
+int test_clean_exit_ack(const char *status, int changed) { return clean_exit_ack(status, changed); }
 int test_set_mode(const char *path, const char *value) { return conf_set_mode(path, value); }
 void test_tune_cmd(char *out, size_t n, const char *conf) { econf_t c; conf_load(&c, conf); tune_cmd(out, n, &c); }
+int test_resume_due(int waited, int type_known) { return resume_due(waited, type_known); }
 int test_home(char *out, size_t n, const char *conf, const char *status, int running, int coming, int flying, int failed) { return home_text(out, n, "pid=7\nstart=9\n", conf, status, running, coming, flying, failed); }
 #endif

@@ -26,8 +26,18 @@ static ino_t inode(const char *p) {
     return stat(p, &st) == 0 ? st.st_ino : 0;
 }
 
+/* the antennas as the radio numbers them: by the Goggles 3's order, with left and right swapped where the goggles have them so */
+#define ANTS(m) (TG_ANTS_HUD_SWAP ? ((m) & 5u) << 1 | ((m) & 10u) >> 1 : (unsigned)(m))
+#define POWER(r0, r1, a2, a3) { [0 ^ TG_ANTS_HUD_SWAP] = r0, [1 ^ TG_ANTS_HUD_SWAP] = r1, [2 ^ TG_ANTS_HUD_SWAP] = a2, [3 ^ TG_ANTS_HUD_SWAP] = a3 }
+
+/* until the HUD's thread, last in line for a core, has taken it: 2 s at most */
+static int tone_comes(uint32_t w) {
+    for (int i = 0; i < 400 && hud_tone() != w; i++) usleep(5000);
+    return hud_tone() == w;
+}
+
 static g3h_cache_t cache;
-static void still(hud_in_t *in) { *in = (hud_in_t){ .ants = 4, .channel = "R6" }; }
+static void still(hud_in_t *in) { *in = (hud_in_t){ .ants = ANTS(4), .channel = "R6" }; }
 
 static char g_log[] = "/tmp/tg-batt-XXXXXX";
 static void log_is(const char *text, char nul) {
@@ -92,20 +102,28 @@ int main(void) {
     const unsigned A2 = 1u << G3H_A2, A3 = 1u << G3H_A3, R0 = 1u << G3H_R0, R1 = 1u << G3H_R1;
     hud_shown_t shown = { 0 };
     g3h_params_t p;
-    hud_in_t in = { .ants = 4, .bars_beside = 1, .video = 1, .sync = 95, .signal_db = -40, .channel = "B3" };
+    hud_in_t in = { .ants = ANTS(4), .bars_beside = 1, .video = 1, .sync = 95, .signal_db = -40, .channel = "B3" };
     hud_params(&in, &d, &shown, &p);
     CHECK(p.used == A2 && p.shown == (A2 | A3) && p.bars[G3H_A2] == 4 && p.bars[G3H_A3] == 0);
     CHECK(!strcmp(p.channel, "B3") && p.cvbs_ok == 1 && p.quality == 3 && p.is_4_3 == 1 && p.sig_db == -40);
-    in.ants = 1; hud_params(&in, &d, &shown, &p);
+    in.ants = ANTS(1); hud_params(&in, &d, &shown, &p);
     CHECK(p.used == R0 && p.shown == (R0 | R1));
     /* two combined: the pair that is, mixed too */
-    in.ants = 1 | 8; hud_params(&in, &d, &shown, &p);
+    in.ants = ANTS(1 | 8); hud_params(&in, &d, &shown, &p);
     CHECK(p.used == (R0 | A3) && p.shown == p.used);
     /* four: each one's own level, the strongest at the signal's */
-    in = (hud_in_t){ .ants = 15, .four = 1, .power = { 0, 1, 100, 10 }, .bars_beside = 1, .video = 1, .sync = 95, .signal_db = -50, .channel = "R6" };
+    in = (hud_in_t){ .ants = 15, .four = 1, .power = POWER(0, 1, 100, 10), .bars_beside = 1, .video = 1, .sync = 95, .signal_db = -50, .channel = "R6" };
     hud_params(&in, &d, &shown, &p);
     CHECK(p.used == (A2 | A3 | R0 | R1) && p.shown == p.used);
     CHECK(p.bars[G3H_A2] == 4 && p.bars[G3H_A3] == 3 && p.bars[G3H_R1] == 2 && p.bars[G3H_R0] == 0);
+
+    /* a receiver on its antenna in the headband: its row says so, in its place and with its bars; not with fewer than four */
+    CHECK(p.headband == 0 && !strcmp(g3h_ant_name(&p, G3H_A2), "A2"));
+    in.headband = 2; hud_params(&in, &d, &shown, &p);
+    CHECK(p.headband == A3 && !strcmp(g3h_ant_name(&p, G3H_A2), "A2") && !strcmp(g3h_ant_name(&p, G3H_A3), "H3"));
+    CHECK(!strcmp(g3h_ant_name(&p, G3H_R0), "R0") && !strcmp(g3h_ant_name(&p, G3H_R1), "R1") && p.bars[G3H_A3] == 3);
+    in.four = 0; hud_params(&in, &d, &shown, &p); CHECK(p.headband == 0);
+    in.four = 1; in.headband = 0;
 
     /* near the end of range: amber before the lines fail, once it has been down to one bar for 2 s; as long to go */
     in.signal_db = -74; hud_params(&in, &d, &shown, &p); CHECK(p.quality == 3);
@@ -164,7 +182,7 @@ int main(void) {
     for (int beside = 0; beside < 2; beside++) for (int four = 0; four < 2; four++)
         for (int size = 0; size < G3H_SIZE_COUNT; size++) for (int side = G3H_SIDE_LEFT; side <= G3H_SIDE_CENTER; side++)
             for (int vpos = G3H_VPOS_BOTTOM; vpos <= G3H_VPOS_TOP; vpos++) {
-                in = (hud_in_t){ .ants = four ? 15 : 4, .four = four, .power = { 1, 1, 1, 1 }, .bars_beside = beside,
+                in = (hud_in_t){ .ants = four ? 15 : ANTS(4), .four = four, .power = { 1, 1, 1, 1 }, .bars_beside = beside,
                                  .video = 1, .sync = 95, .signal_db = -40, .channel = "R8", .batt_pct = 87, .batt_charging = vpos == G3H_VPOS_TOP };
                 d.hud_side = side; d.hud_vpos = vpos; d.hud_size = size;
                 hud_params(&in, &d, &shown, &p);
@@ -223,6 +241,11 @@ int main(void) {
     CHECK(h->dx1 > h->dx0 && (h->dx1 - h->dx0) * (h->dy1 - h->dy0) < h->w * h->h);   /* only the channel's part */
     CHECK(inode(out.path) == first);
 
+    /* another antenna: the same place and size */
+    in.headband = 1; hud_params(&in, &d, &shown, &p);
+    g3h_update_cache(&cache, &p);
+    CHECK(hud_publish(&out, &cache) == 1 && inode(out.path) == first);
+
     /* every level and the battery's value go into the same file, also from a narrower text to a wider one */
     for (int db = -35; db >= -99; db--) {
         in.signal_db = db; in.batt_pct = 135 + db > 100 ? 100 : 135 + db;
@@ -256,9 +279,10 @@ int main(void) {
     /* a stop does not wait for the HUD's next look, 200 ms away */
     char run_dir[] = "/tmp/tg-hud-run-XXXXXX";
     if (!mkdtemp(run_dir)) abort();
-    char disp_dir[300];
+    char disp_dir[300], analog_dir[300];
     snprintf(disp_dir, sizeof disp_dir, "%s/display", run_dir);
-    if (mkdir(disp_dir, 0755) < 0 || setenv("TG_RUN_ROOT", run_dir, 1) < 0) abort();
+    snprintf(analog_dir, sizeof analog_dir, "%s/analog", run_dir);
+    if (mkdir(disp_dir, 0755) < 0 || mkdir(analog_dir, 0755) < 0 || setenv("TG_RUN_ROOT", run_dir, 1) < 0) abort();
     struct timespec a, b;
     R.lock = open("/dev/null", O_RDWR); R.sample = still; R.config = ""; R.quit = eventfd(0, 0);
     if (R.lock < 0 || R.quit < 0 || pthread_create(&R.th, NULL, run, NULL) != 0) {
@@ -270,9 +294,28 @@ int main(void) {
     }
     R.on = 1;
     usleep(50000);
+    /* the adjuster's settings come through while the thread waits for its next look; what is not one changes nothing */
+    {
+        const int out = dgram_open();
+        const uint32_t w = tone_pack((tone_set_t){ 2, -3, 4 }), other = 0x01020304u;
+        CHECK(hud_tone() == 0);
+        int sent = 0;
+        for (int i = 0; i < 400 && !(sent = dgram_send(out, TONE_SOCKET, &w, sizeof w)); i++) usleep(5000);     /* it may not listen yet */
+        CHECK(sent && tone_comes(w));
+        /* a good one is not lost among others that come with it */
+        const uint32_t w2 = tone_pack((tone_set_t){ -1, 0, 0 });
+        const uint32_t longer[3] = { tone_pack((tone_set_t){ 9, 9, 9 }), 0, 0 };     /* begins as a good one: cut to its length it would be one */
+        CHECK(dgram_send(out, TONE_SOCKET, &w2, sizeof w2));
+        CHECK(dgram_send(out, TONE_SOCKET, &other, sizeof other) && dgram_send(out, TONE_SOCKET, "x", 1) && dgram_send(out, TONE_SOCKET, longer, sizeof longer));
+        CHECK(tone_comes(w2));
+        usleep(50000);
+        CHECK(hud_tone() == w2);
+        close(out);
+    }
     clock_gettime(CLOCK_MONOTONIC, &a); hud_stop(); clock_gettime(CLOCK_MONOTONIC, &b);
     CHECK((b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000 < 100);
     rmdir(disp_dir);
+    CHECK(rmdir(analog_dir) == 0);               /* the socket went with the thread */
     rmdir(run_dir);
 
     if (fails) return 1;

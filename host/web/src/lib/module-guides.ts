@@ -19,13 +19,13 @@ const ES: Record<string, ModuleGuide> = {
     controls: "Joystick ARRIBA/ABAJO navega · IZQUIERDA/DERECHA cambia valor · OK lanza/edita · BACK vuelve al rail o sale a DJI.",
   },
   analog: {
-    how: "Receptor analógico 5.8 GHz unificado que fusiona en un solo módulo lo mejor de Tinkerglass y Raven: hooks Sparrow2 abiertos, combinador de 4 antenas M2M4 + covarianza 4×4 (en CP y ARM64, con escalado común de ganancia y guarda anti-antena muerta), declicker híbrido en 2 etapas, SmartColor + burst flywheel, PQ adaptativo por SNR, Auto NTSC 0/7.5 IRE, reloj fraccional media0_pll, reajuste DVR ±3 % inmune al reloj y registrador CSV de vuelo en microSD (/G3FUSION/*.CSV emparejado con cada DJI_nnnn.MOV).",
+    how: "Receptor analógico 5.8 GHz basado en tinkerglass-mod-analog v0.9.0+ (main) más el registrador CSV de vuelo de G3 Fusion: pesos de 4 antenas medidos por ruido real por antena conj(h)/N_i (CP offload 4× unroll), seguimiento de portadora en señal débil (weak_recovery / follow.c), filtro de impulsos de fase + filtro de canal 6 MHz (+3.1 dB medidos en señal débil), sync flywheel + hold lost lines + filtro temporal, controles en vivo de Brillo/Contraste/Color para 4 cámaras desde la Quick Bar, formato Small 1024×768, disparo DVR desde otros mods (rec-toggle para ELRS Backpack), ajuste fraccional de reloj del panel y registrador CSV en microSD (/G3FUSION/*.CSV). Compatible con Goggles 3 y Goggles N3.",
     steps: [
-      "En las gafas ve a Estado → Cambiar aeronave → elige ANALOG (la primera vez escanea la banda ~13 s y ordena canales por señal).",
-      "Empuja el joystick hacia ARRIBA sobre el vídeo analógico para abrir la barra rápida (banda, canal, frecuencia, señal y nuevo escaneo).",
-      "Ajusta en vivo Click filter (Hybrid Fusion por defecto), SmartColor, Filtro adaptativo PQ, Setup NTSC (Auto) y HUD desde More → G3 Fusion → Mods → Analog FPV.",
+      "En las gafas ve a Estado → Cambiar aeronave → elige ANALOG (puedes tunear al instante en tu último canal o lanzar un escaneo de banda).",
+      "Empuja el joystick hacia ARRIBA sobre el vídeo analógico para abrir la Quick Bar (banda, canal, frecuencia, señal, escaneo y pestaña Picture con brillo/contraste/color para 4 cámaras).",
+      "En Más → G3 Fusion → Mods → Analog FPV ajusta en vivo Weak signal recovery (para vuelos al límite), Click filter (Phase impulses), Channel filter, Sync flywheel, CP offload y HUD.",
     ],
-    controls: "Latencia total medida cámara → ojo ~27 ms (sobrecarga algorítmica del DSP fusionado: +0.065 µs = prácticamente cero). Prueba primero con 'Just try it (RAM)'.",
+    controls: "Compatible con Goggles 3 (01.00.1600) y Goggles N3 (01.00.0900). Permite disparar el DVR desde tu emisora con ELRS Backpack (rec-toggle).",
     note: "No compatible mientras haya un dron O4 armado. Al volver a O4, la radio reinicia con firmware 100 % stock de DJI.",
   },
   pcdisplay: {
@@ -146,13 +146,13 @@ const EN: Record<string, ModuleGuide> = {
     controls: "Joystick UP/DOWN navigates · LEFT/RIGHT changes values · OK launches/toggles · BACK returns to rail or exits to DJI.",
   },
   analog: {
-    how: "Unified 5.8 GHz 4-antenna analog receiver merging the strongest open-source DSP stages of Tinkerglass and Raven: open Sparrow2 C hooks, M2M4 + 4×4 covariance combiner (both CP and ARM64), Dual-Stage Hybrid declicker (+15.38 dB on mixed clicks+impulses), SmartColor + 2nd-order burst flywheel (0% grey flicker), SNR-adaptive Gaussian PQ, Auto 0/7.5 IRE NTSC setup, and continuous media0_pll panel lock.",
+    how: "5.8 GHz 4-antenna analog receiver built on upstream tinkerglass-mod-analog main (v0.9.0+) plus G3 Fusion's microSD CSV flight telemetry logger: real per-antenna noise-weighted MRC (conj(h)/N_i, 4x unrolled CP offload), weak-signal FM carrier tracking (weak_recovery / follow.c), phase-impulse click filter + 6 MHz channel filter (+3.1 dB measured on weak links), sync flywheel + lost-line hold + temporal filter, live Quick Bar Picture controls (brightness/contrast/colour for 4 cameras), Small 1024×768 shape, external DVR trigger (rec-toggle for ELRS Backpack), fractional panel clock trim, and /G3FUSION/*.CSV flight logs. Supports Goggles 3 & Goggles N3.",
     steps: [
-      "On the goggles go to Status → Switch Aircraft → select ANALOG (first launch scans the band in ~13 s and lists active channels strongest first).",
-      "Push joystick UP over live analog video to open the Quick Bar (band, channel, frequency, signal bars, and band scan).",
-      "Tune live settings (Click filter Hybrid default, SmartColor, Adaptive PQ, Auto NTSC setup, HUD) in More → G3 Fusion → Mods → Analog FPV.",
+      "On the goggles go to Status → Switch Aircraft → select ANALOG (opens straight on your last channel, or trigger a band scan).",
+      "Push joystick UP over live analog video to open the Quick Bar (band, channel, frequency, signal bars, band scan, and Picture brightness/contrast/colour for 4 cameras).",
+      "Tune live settings (Weak signal recovery, Phase impulses click filter, Channel filter, Sync flywheel, CP offload & HUD) in More → G3 Fusion → Mods → Analog FPV.",
     ],
-    controls: "Total camera-to-eye latency ~27 ms (added DSP algorithmic overhead: +0.065 µs — essentially zero). Test with 'Just try it (RAM)' first.",
+    controls: "Supports DJI Goggles 3 (01.00.1600) and Goggles N3 (01.00.0900). Supports external DVR trigger (rec-toggle) from ELRS Backpack.",
     note: "Refused while an O4 aircraft is armed. Switching back to O4 restarts the radio with 100% stock DJI firmware.",
   },
   pcdisplay: {

@@ -10,8 +10,8 @@
  *   IQP_FMT_PHASE8  the angle atan2(Q, I) in 1/256 turn, looked up from the top 6 + 6 bits
  *                   of I and Q. The receiver's discriminator is a byte subtraction
  *                   (fm_cvbs_process_phase8).
- *   IQP_FMT_IQ44    the top 4 + 4 bits of I and Q, no table on the sender; the receiver
- *                   turns them into phase bytes with a 256-entry table.
+ *   IQP_FMT_IQ44    the top 4 + 4 bits of I and Q; the receiver turns them into phase bytes
+ *                   with a 256-entry table. Only in old recordings: the hook no longer sends it.
  *
  * "Top bits" means bits [shift+5 : shift] (or [shift+3 : shift]) of the 16-bit sample,
  * with the shift picked from the signal level once per frame. Truncation (no rounding,
@@ -28,7 +28,13 @@
 
 #ifndef IQP_NO_STDINT   /* -nostdinc builds typedef the uintN_t names themselves */
 #include <stdint.h>
+#include "../gen/tg_analog_contract.h"
 #endif
+
+/* What the hook answers a ping with: which requests it knows. 0: those before the fields in a stream request (headband.h),
+ * which it would take for a frame count. 1: answers whose iqp_stats ends before `lat`. A reader that finds another number
+ * has the radio loaded anew */
+#define IQP_PROTO        3u
 
 #define IQP_MAGIC        0x31505149u   /* "IQP1" little-endian: start of every frame */
 #define IQP_FMT_PHASE8   1u
@@ -38,12 +44,13 @@
 #define IQP_FMT_IQ8_MRC4 5u   /* four antennas combined on CP: 16-byte prelude (4 x uint32 ant_p), then [I Q] int8 a sample: the goggles filter it and take the phase */
 #define IQP_IQ8_MRC4_PRELUDE 16u
 #define IQP_IQ8_MRC4_UP(w)   ((w) >> 24)          /* in the prelude's first word: the samples are this many bits finer, 0 .. 3 */
-#define IQP_IQ8_MRC4_POWER(w) ((w) & 0xffffffu)   /* in each of its words */
+#define IQP_IQ8_MRC4_POWER(w) ((w) & 0xffffffu)   /* in each of its words; the top bytes of the second and third: headband.h */
 #define IQP_FMT_MASK     0x0fu
 #define IQP_FMT_ANT(f)   (((f) >> 4) & 3u)   /* in a frame header's fmt: which antenna, with ant mask 0x0f */
 #define IQP_FMT_PAUSE    0x80u   /* in a frame header's fmt: `lost` holds a receiver pause */
 #define IQP_LUT_SIZE     8192u         /* 7 + 7 bit phase table, the half with Q >= 0 */
-#define IQP_FRAME_MAX    65520u        /* most samples in one frame (header + payload <= 64 KiB) */
+#define IQP_FRAME_MAX    65520u        /* most samples in a one-byte phase frame */
+#define IQP_PACKED_BYTES 65536u        /* complete packed frame including its header and any prelude */
 #define IQP_SHIFT_MAX_PHASE8  9u    /* bits [15:9]: the largest shift that stays inside 16 bits */
 #define IQP_SHIFT_MAX_IQ44    12u   /* bits [15:12] */
 
@@ -64,7 +71,8 @@ struct iqp_frame_hdr {
 
 /* ---- Hook commands for the packed stream (binary USB protocol of s2_ap_hook.c) ----
  *
- * CMD_IQ_STREAM_PACKED  a0 = frames (0 = 256), a1 = antenna mask (0 = 0x04),
+ * CMD_IQ_STREAM_PACKED  a0 = frames (0 = 256), a1 = antenna mask (0 = 0x04); from bit 16 and bit 8 on the
+ *                            picture's fields, for the headband's antennas (headband.h),
  *                       a2 = samples per frame (0 = 32752; header + payload is rounded down
  *                            to a multiple of 1024 bytes so every frame is whole USB packets),
  *                       a3 = IQP_F_* flags
@@ -82,7 +90,7 @@ struct iqp_frame_hdr {
                                       Arms the ring and only watches its write pointer: answers
                                       one struct iqp_probe. */
 
-#define IQP_F_IQ44      0x0001u   /* IQP_FMT_IQ44 instead of IQP_FMT_PHASE8 */
+/* 0x0001: was IQP_F_IQ44 */
 #define IQP_F_CONTINUE  0x0002u   /* the ring of the previous packed stream is still armed: carry on
                                      from where that stream stopped reading (gapless chunks) */
 #define IQP_F_KEEP      0x0004u   /* leave the ring armed when this stream ends */
@@ -94,7 +102,15 @@ struct iqp_frame_hdr {
                                      three or four), IQP_FMT_IQ8X4, combined by the goggles */
 #define IQP_F_FAST_GAIN 0x100000u /* with IQP_F_HOLD: the hook follows the level itself (fastgain.h). Each frame's `shift`
                                      is then its samples' gain in dB + IQP_GAIN_ZERO, or 0 while the hook leaves the gain alone */
-#define IQP_F_CP_OFFLOAD 0x200000u /* with IQP_F_FOUR: run 4-antenna MRC on Sparrow2 CP core and send IQP_FMT_IQ8_MRC4 (4x less USB) */
+#define IQP_F_CP_OFFLOAD 0x200000u /* with IQP_F_FOUR: Sparrow2's CP core combines the four antennas and sends IQP_FMT_IQ8_MRC4, in frames of
+                                     IQP_SMALL_BYTES without a closing packet, so that they come to lie in a transfer that goes on: header,
+                                     prelude, IQP_SMALL_N samples, 28 bytes, then a word that is never 0 and arrives last. Requests are
+                                     for multiples of IQP_SMALL_URB / IQP_SMALL_BYTES frames. Status 0: CP does not answer;
+                                     no samples but a format: every sample came twice (Goggles N3), another start may be clean */
+#define IQP_SMALL_BYTES 4096u
+#define IQP_SMALL_N     2016u
+#define IQP_SMALL_URB   32768u
+#define CMD_N3_GAIN 45u         /* Goggles N3: a0 = the gain in dB, kept and set at once */
 #define IQP_GAIN_ZERO   100
 #define IQP_GAIN_LEAST  16        /* below: a packing shift, from a hook of before this flag that is still in the radio.
                                      The lowest gain is about 34 */
@@ -115,7 +131,8 @@ struct iqp_stats {
     uint32_t samples;
     uint32_t lost;              /* samples skipped because the ring overran the reader */
     uint32_t ticks;             /* RTOS ticks from start to end */
-    uint32_t pack_cycles_lo;    /* core cycles spent in the packer (0 if the cycle counter is stuck) */
+    uint32_t pack_cycles_lo;    /* core cycles spent in the packer (0 if the cycle counter is stuck); for the CP stream
+                                   with its wait for a frame's second half, so no measure of the load there */
     uint32_t pack_cycles_hi;
     uint32_t cycles_per_tick;   /* core cycles in one RTOS tick */
     uint32_t ccr;               /* SCB CCR: bit 16 = D-cache enabled */
@@ -124,6 +141,13 @@ struct iqp_stats {
     uint32_t usb_cycles_hi;
     uint32_t paused;            /* samples not received because the receiver paused */
     uint32_t pauses;            /* how many pauses */
+    uint32_t lat[4];            /* a sent frame's last sample, written how long before its sending ended, in core cycles: sum, most,
+                                   least, count. The radio's own delay, from the ring to USB (CP stream only) */
+#if TG_CP_LAYOUT == 2            /* the Goggles N3's hook */
+    uint32_t cp_most;           /* the CP's cycles for its longest piece since the last report */
+    uint32_t align;             /* bit 0: every sample twice, then 4 bits each: the delay modes of the four antennas */
+    uint32_t gain_again;        /* times the radio chip had lost the gain we set */
+#endif
 };
 
 #define IQP_PROBE_MAGIC 0x52505149u   /* "IQPR" */
@@ -327,6 +351,37 @@ static inline uint32_t iqp_shadd16(uint32_t x, uint32_t y)
  * header's shift. Each antenna has its own shift: their levels differ. */
 #define IQP_PH8X2_PRELUDE    4u
 #define IQP_PH8X2_PAIR       1u
+
+/* A pause may shorten the payload without shrinking the USB transfer. */
+static inline int iqp_payload_fits(uint32_t fmt, uint16_t n, uint32_t bytes)
+{
+    uint32_t payload;
+    switch (fmt) {
+    case IQP_FMT_IQ8X4: payload = 8u * n; break;
+    case IQP_FMT_PH8X2: payload = IQP_PH8X2_PRELUDE + 2u * n; break;
+    case IQP_FMT_IQ44:
+    case IQP_FMT_PHASE8: payload = n; break;
+    default: return 0;
+    }
+    return bytes <= IQP_PACKED_BYTES && sizeof(struct iqp_frame_hdr) + payload <= bytes;
+}
+
+/* Whole-frame USB transfers, excluding the fixed-size CP pieces. Clamp before
+ * multiplying a request by its sample width. The two-phase prelude also shares
+ * the 64 KiB buffer. Four-antenna raw IQ retains the tighter 31 KiB USB limit. */
+static inline uint32_t iqp_packed_frame(uint32_t fmt, uint32_t *samples)
+{
+    const uint32_t paired = fmt == IQP_FMT_PH8X2, four = fmt == IQP_FMT_IQ8X4;
+    const uint32_t bpp = four ? 8u : paired ? 2u : 1u;
+    const uint32_t overhead = (uint32_t)sizeof(struct iqp_frame_hdr) + (paired ? IQP_PH8X2_PRELUDE : 0u);
+    const uint32_t limit = four ? 3966u : paired ? (IQP_PACKED_BYTES - overhead) / 2u : IQP_FRAME_MAX;
+    uint32_t n = *samples ? *samples : 32752u;
+    if (n > limit) n = limit;
+    uint32_t bytes = (n * bpp + overhead) & ~1023u;
+    if (bytes < 1024u) bytes = 1024u;
+    *samples = (bytes - overhead) / bpp;
+    return bytes;
+}
 
 /* The packer's loops for IQP_FMT_PH8X2 frames, until d reaches end: one sample a turn, [phase a, phase b] as a halfword,
  * a's and b's chains side by side. ST 2: a ring sample [a b] (bw=4); ST 4: two of them, averaged (bw=5). In assembly for

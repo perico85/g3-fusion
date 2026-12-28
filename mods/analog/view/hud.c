@@ -13,8 +13,10 @@
 #include <sys/file.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <time.h>
 #include <unistd.h>
 #include "tg_contract.h"
+#include "../dgram.h"
 
 /* An antenna's bars. The picture falls apart from -82 to -88 dB (safety.md) */
 static int level_bars(int db) { return db >= -55 ? 4 : db >= -65 ? 3 : db >= -75 ? 2 : db >= -85 ? 1 : 0; }
@@ -64,7 +66,9 @@ static int g_battery;                                   /* atomic: the card has 
 int hud_battery_known(void) { return __atomic_load_n(&g_battery, __ATOMIC_RELAXED); }
 
 void hud_params(const hud_in_t *in, const analog_settings_t *set, hud_shown_t *shown, g3h_params_t *out) {
-    static const int ROW[4] = { G3H_R0, G3H_R1, G3H_A2, G3H_A3 };       /* by mask bit */
+    /* by mask bit; A2 and R0 are the left ones, which on the N3 come second */
+    static const int ROW[4] = { [0 ^ TG_ANTS_HUD_SWAP] = G3H_R0, [1 ^ TG_ANTS_HUD_SWAP] = G3H_R1,
+                                [2 ^ TG_ANTS_HUD_SWAP] = G3H_A2, [3 ^ TG_ANTS_HUD_SWAP] = G3H_A3 };
     memset(out, 0, sizeof *out);
     out->side = set->hud_side;
     out->vpos = set->hud_vpos;
@@ -78,6 +82,7 @@ void hud_params(const hud_in_t *in, const analog_settings_t *set, hud_shown_t *s
         if (in->ants >> a & 1u) out->used |= 1u << ROW[a];
         if (in->four && in->power[a] > max) max = in->power[a];
     }
+    if (in->four) out->headband = in->headband & 3u;
     /* always rows for two: the pair in use, or the one in use and its neighbour */
     const unsigned u = out->used, a23 = 1u << G3H_A2 | 1u << G3H_A3, r01 = 1u << G3H_R0 | 1u << G3H_R1;
     out->shown = in->four ? a23 | r01 : u & (u - 1u) ? u : u & r01 ? r01 : a23;
@@ -161,8 +166,33 @@ static struct {
     const char *config;
 } R = { .quit = -1, .lock = -1 };
 
-/* 200 ms; 1 at once when the HUD is to stop */
-static int wait_quit(void) { return poll(&(struct pollfd){ R.quit, POLLIN, 0 }, 1, 200) > 0; }
+static uint32_t g_tone;                 /* atomic; 0: nothing changed */
+uint32_t hud_tone(void) { return __atomic_load_n(&g_tone, __ATOMIC_RELAXED); }
+void hud_tone_set(uint32_t packed) { __atomic_store_n(&g_tone, packed, __ATOMIC_RELAXED); }
+
+static long mono_ms(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec * 1000 + t.tv_nsec / 1000000;
+}
+
+/* 200 ms; 1 at once when the HUD is to stop. What the adjuster sends meanwhile (tone: its socket, or -1) counts at once */
+static int wait_quit(int *tone) {
+    const long until = mono_ms() + 200;
+    for (long left; (left = until - mono_ms()) > 0;) {
+        struct pollfd p[2] = { { R.quit, POLLIN, 0 }, { *tone, POLLIN, 0 } };      /* a negative one is not looked at */
+        const int r = poll(p, 2, (int)left);
+        if (r < 0 && errno != EINTR) { usleep((useconds_t)left * 1000); return 0; }     /* never a wait that does not wait */
+        if (r <= 0) continue;
+        if (p[0].revents) return 1;
+        uint32_t w;
+        ssize_t n;
+        for (int i = 0; p[1].revents & POLLIN && i < 64 && (n = recv(*tone, &w, sizeof w, MSG_DONTWAIT | MSG_TRUNC)) >= 0; i++)
+            if (n == sizeof w && w >> 24 == TONE_MAGIC) hud_tone_set(w);
+        if (p[1].revents & (POLLERR | POLLHUP | POLLNVAL)) { close(*tone); *tone = -1; }
+    }
+    return 0;
+}
 static g3h_cache_t g_cache;                         /* 0.9 MB */
 
 static void run_path(char *out, size_t n, const char *name) {
@@ -176,14 +206,16 @@ static void *run(void *arg) {
     pthread_setschedparam(pthread_self(), SCHED_OTHER, &sp);
     setpriority(PRIO_PROCESS, 0, 10);
     hud_out_t out = { .map = NULL };
+    int tone = -1;
     run_path(out.path, sizeof out.path, TG_FILE_OVERLAY);
     /* The lock is what core.display shows the card for; it goes with this process, also when it crashes. Taken here,
      * not on the viewer's way, and tried again: core.display's look holds it shared for a moment every 20 ms, and a
      * viewer that is restarting may still hold it. */
     for (int warned = 0; flock(R.lock, LOCK_EX | LOCK_NB) < 0; warned = 1) {
         if (!warned) fprintf(stderr, "hud: the overlay is taken, trying again\n");
-        if (wait_quit()) return NULL;
+        if (wait_quit(&tone)) return NULL;
     }
+    if ((tone = dgram_listen(TONE_SOCKET)) < 0) fprintf(stderr, "hud: no socket for the picture's settings: %s\n", strerror(errno));
     unlink(out.path);                               /* a previous writer's, e.g. after a crash; core.display drops it */
     analog_settings_t set;
     hud_shown_t shown = { 0 };
@@ -200,10 +232,11 @@ static void *run(void *arg) {
         g3h_update_cache(&g_cache, &p);
         const int published = hud_publish(&out, &g_cache) >= 0;       /* else the card may still say --% */
         __atomic_store_n(&g_battery, published && g_cache.main_valid && batt.pct >= 0, __ATOMIC_RELAXED);
-        if (wait_quit()) break;
+        if (wait_quit(&tone)) break;
     }
     g_cache.main_valid = 0;
     hud_publish(&out, &g_cache);                    /* the card goes with the picture */
+    if (tone >= 0) { close(tone); dgram_unlink(TONE_SOCKET); }      /* before the lock goes: the next viewer's is not touched */
     return NULL;
 }
 
