@@ -60,7 +60,7 @@ async function claim(d: AdbDaemonWebUsbDevice): Promise<AdbDaemonWebUsbConnectio
         throw new NeedsUser("The goggles' ADB is in use by another program; close it, then Connect again:\n" +
           "- DJI Assistant 2 (on a PC) or DJI Fly (on an Android phone)\n" +
           "- An adb server: run `adb kill-server` (Android Studio and scrcpy start one)\n" +
-          "- Another tab or window with tinkerglass");
+          "- Another tab or window with G3 Fusion");
       throw e;
     }
   }

@@ -1139,7 +1139,7 @@ class App {
       }
       this.op = {
         kind: opts.ram ? "try" : opts.downgrade ? "downgrade" : update ? "update" : "install",
-        title: opts.ram ? "Trying the mods" : opts.downgrade ? `Downgrading to ${bundle.meta.version}` : update ? `Updating to ${bundle.meta.version}` : "Installing tinkerglass",
+        title: opts.ram ? "Trying the mods" : opts.downgrade ? `Downgrading to ${bundle.meta.version}` : update ? `Updating to ${bundle.meta.version}` : "Installing G3 Fusion",
       };
       this.progress = timeline(["check", "prepare", "upload", "commit", "start", "health"], Date.now(), {
         totalHint: this.uploadBytes(bundle, mods), priorRate: storedNumber("tg.rate"),

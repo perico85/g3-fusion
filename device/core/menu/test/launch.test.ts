@@ -54,9 +54,9 @@ test("a request left while the worker reads another waits for its next turn", as
 
 test("the console's and the console key's requests start an app as a tap does (TG_LAUNCHED_BY=menu); the PC's and tgd's are requests", async () => {
   const { drive, launchedBy } = setup();
-  drive("from settings demo.0 apps", "from display demo.0 --console-key", "from link demo.0 pc", "from host demo.0 adb", "from tgd demo.0 boot", "take");
-  await until(() => launchedBy().length === 5, "all five started");
-  assert.deepEqual(launchedBy(), ["--console-key menu", "adb request", "apps menu", "boot request", "pc request"]);
+  drive("from settings demo.0 apps", "from display demo.0 --console-key", "from cockpit_launcher demo.0 boot-tap", "from link demo.0 pc", "from host demo.0 adb", "from tgd demo.0 boot", "take");
+  await until(() => launchedBy().length === 6, "all six started");
+  assert.deepEqual(launchedBy(), ["--console-key menu", "adb request", "apps menu", "boot request", "boot-tap menu", "pc request"]);
 });
 
 test("a published request ends the worker's wait", async () => {

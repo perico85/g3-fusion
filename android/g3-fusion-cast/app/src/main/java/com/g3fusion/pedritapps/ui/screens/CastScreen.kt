@@ -281,7 +281,7 @@ fun CastScreen(
                         ) {
                             Icon(Icons.Rounded.DarkMode, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (telemetry.curtainActive) "Quitar cortina" else "Cortina AMOLED", fontSize = 12.sp)
+                            Text(if (telemetry.curtainActive) "Quitar atenuador" else "Brillo mín. + Bloqueo", fontSize = 12.sp)
                         }
                         if (config.cinema3Dof) {
                             OutlinedButton(onClick = onRecenter3Dof, modifier = Modifier.weight(1f)) {
@@ -290,6 +290,13 @@ fun CastScreen(
                                 Text("Recentrar 3DoF", fontSize = 12.sp)
                             }
                         }
+                    }
+                    if (!telemetry.errorMessage.isNullOrBlank()) {
+                        Text(
+                            text = telemetry.errorMessage,
+                            color = Color(0xFFFECACA),
+                            fontSize = 12.sp,
+                        )
                     }
                 }
             }
@@ -387,8 +394,8 @@ fun CastScreen(
                 )
 
                 FeatureToggleRow(
-                    title = "Cortina Negra AMOLED al emitir",
-                    subtitle = "Apaga visualmente la pantalla del móvil ahorrando batería (doble toque = Pausa)",
+                    title = "Brillo mínimo y bloqueo táctil al emitir",
+                    subtitle = "Baja el brillo OLED al 1% sin tapar el vídeo de las gafas (doble toque = Pausa)",
                     checked = config.amoledCurtainOnStart,
                     onCheckedChange = { want ->
                         if (want && !perms.overlayGranted) {

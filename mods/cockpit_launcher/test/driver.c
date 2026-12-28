@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 #include "../launcher_logic.h"
@@ -120,6 +121,20 @@ static void test_media_scanner(void) {
     assert(!strcmp(sz, "1.5 GB"));
 
     unlink(f1); unlink(f2); unlink(f3);
+    /* Verify >CL_MEDIA_MAX keeps the CL_MEDIA_MAX newest clips sorted descending */
+    char extra[30][300];
+    for (int i = 0; i < 30; i++) {
+        snprintf(extra[i], sizeof extra[i], "%s/DJI_%04d.MP4", sub, i);
+        int efd = open(extra[i], O_WRONLY | O_CREAT | O_TRUNC, 0644);
+        assert(efd >= 0 && write(efd, "clip", 4) == 4 && close(efd) == 0);
+        struct timeval tvs[2] = { { 1700000000 + i * 10, 0 }, { 1700000000 + i * 10, 0 } };
+        assert(utimes(extra[i], tvs) == 0);
+    }
+    cl_media_scan(dir, &ml);
+    assert(ml.total_clips == 30 && ml.n == CL_MEDIA_MAX);
+    assert(!strcmp(ml.items[0].name, "DJI_0029.MP4"));
+    assert(!strcmp(ml.items[CL_MEDIA_MAX - 1].name, "DJI_0006.MP4"));
+    for (int i = 0; i < 30; i++) unlink(extra[i]);
     rmdir(sub); rmdir(dir);
 }
 

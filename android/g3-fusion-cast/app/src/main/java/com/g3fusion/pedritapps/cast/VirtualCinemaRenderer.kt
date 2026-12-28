@@ -14,7 +14,6 @@ import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
-import kotlin.math.PI
 
 /**
  * OpenGL ES 2.0 Virtual Cinema renderer bridging VirtualDisplay -> SurfaceTexture -> MediaCodec Surface.
@@ -99,10 +98,8 @@ class VirtualCinemaRenderer(
     private var smoothOffX = 0f
     private var smoothOffY = 0f
 
-    fun updatePose(yawRadOrDeg: Float, pitchRadOrDeg: Float) {
-        // eyepiece-rpc Pose sends radians; convert cleanly if magnitude looks like radians
-        val yawDeg = if (kotlin.math.abs(yawRadOrDeg) <= 6.5f) (yawRadOrDeg * 180f / PI.toFloat()) else yawRadOrDeg
-        val pitchDeg = if (kotlin.math.abs(pitchRadOrDeg) <= 6.5f) (pitchRadOrDeg * 180f / PI.toFloat()) else pitchRadOrDeg
+    fun updatePose(yawDeg: Float, pitchDeg: Float) {
+        // eyepiece-rpc Pose sends yaw/pitch/roll already in degrees (verified in headtrack.c)
         latestYaw = yawDeg
         latestPitch = pitchDeg
         if (needCenter) {

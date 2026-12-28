@@ -12,6 +12,8 @@ export const PREVIEW_URL: string | undefined = PREVIEW_PR && SOURCE_URL ? `${SOU
 export const BUNDLES: Record<string, { path: string; sha256: string }> = JSON.parse(import.meta.env.VITE_TG_BUNDLES || "{}");
 export const HAS_RAVEN_ZIP = import.meta.env.VITE_G3F_HAS_RAVEN_ZIP === "1";
 export const HAS_CAST_APK = import.meta.env.VITE_G3F_HAS_CAST_APK === "1";
+export const HAS_DESKTOP_WIN = import.meta.env.VITE_G3F_HAS_DESKTOP_WIN === "1";
+export const HAS_DESKTOP_LINUX = import.meta.env.VITE_G3F_HAS_DESKTOP_LINUX === "1";
 
 export const SITE_URL = "https://g3fusion.pedritapps.com";
 export const CASA_URL = "https://g3fusion.casa.pedritapps.com";

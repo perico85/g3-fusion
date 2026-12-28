@@ -12,6 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { bundleFileName, readBundle } from "../../core/src/bundle.ts";
 import { device } from "../../core/src/contract.ts";
 import { isCore } from "../../core/src/mod/manifest.ts";
+import { isPrecachedAsset } from "../src/lib/offline.ts";
 import { checkManifest, readPng } from "./checks.ts";
 import { fakeWorker } from "./fakeworker.ts";
 
@@ -46,9 +47,13 @@ test("built site: the service worker precaches the whole build", { skip }, async
   const w = await installBuilt();
   await w.install();
   const cached = [...[...w.caches.stores.values()][0].entries.keys()].map((u) => u.slice(BASE.length)).sort();
-  // Every served file except the worker itself; pages as their folder URL.
-  const expected = files().filter((f) => f !== "service-worker.js" && f !== "_redirects").map((f) => f.replace(/(^|\/)index\.html$/, "$1")).sort();
+  // Every served file except the worker itself and large optional downloads/videos; pages as their folder URL.
+  const expected = files()
+    .filter((f) => f !== "service-worker.js" && f !== "_redirects" && isPrecachedAsset(f))
+    .map((f) => f.replace(/(^|\/)index\.html$/, "$1"))
+    .sort();
   assert.deepEqual(cached, expected);
+  assert.equal(cached.some((f) => f.startsWith("downloads/") || /^showcase\/.+\.mp4$/i.test(f)), false, "large downloads stay network-only");
   for (const page of ["", "app/", "mods/", "about/"]) assert.ok(cached.includes(page), `page ${page || "/"}`);
   for (const f of ["bundle/tinkerglass.zip", "manifest.webmanifest", "_app/version.json"]) assert.ok(cached.includes(f), f);
   assert.ok(cached.includes("fallback.html"));
@@ -60,6 +65,7 @@ test("built site: the service worker precaches the whole build", { skip }, async
   w.state.online = false;
   assert.equal(await (await w.fetch(`${BASE}mod/github.com/example/horizon_guide`, "navigate"))!.text(), read("fallback.html").toString());
   assert.equal(await (await w.fetch(`${BASE}mod/github.com/example/horizon_guide/v1.0.0`, "navigate"))!.text(), read("fallback.html").toString());
+  assert.equal(await (await w.fetch(`${BASE}mod/installed/analog`, "navigate"))!.text(), read("fallback.html").toString());
   assert.ok(cached.filter((f) => f.startsWith("_app/immutable/")).length >= 10, "the hashed assets");
 });
 

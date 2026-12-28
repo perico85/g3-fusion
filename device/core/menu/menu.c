@@ -293,13 +293,18 @@ static void launch_request(char *line, const char *by) {
  * core.display writes for the console key, so their requests start an app as a tap does; every other writer (the
  * PC through core.link or ADB, tgd) is a request. */
 static void take_requests(void) {
-    char paths[TG_REQUEST_MAX][TG_REQUEST_PATH], console[sizeof g_launch + 16], key[sizeof g_launch + 16];
+    char paths[TG_REQUEST_MAX][TG_REQUEST_PATH], console[sizeof g_launch + 16], key[sizeof g_launch + 16],
+         launcher[sizeof g_launch + 24];
     snprintf(console, sizeof console, "%ssettings-", g_launch);
     snprintf(key, sizeof key, "%sdisplay-", g_launch);
+    snprintf(launcher, sizeof launcher, "%scockpit_launcher-", g_launch);
     int n = tg_request_list(g_launch, paths, TG_REQUEST_MAX);
     for (int i = 0; i < n; i++) {
         char line[512];
-        const char *by = strncmp(paths[i], console, strlen(console)) && strncmp(paths[i], key, strlen(key)) ? "request" : "menu";
+        const char *by = strncmp(paths[i], console, strlen(console)) &&
+                         strncmp(paths[i], key, strlen(key)) &&
+                         strncmp(paths[i], launcher, strlen(launcher))
+            ? "request" : "menu";
         if (tg_request_take(paths[i], line, sizeof line) > 0) launch_request(line, by);
     }
 }

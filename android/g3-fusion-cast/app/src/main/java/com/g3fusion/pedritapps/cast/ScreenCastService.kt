@@ -494,12 +494,11 @@ class ScreenCastService : Service() {
                 when (val msg = EyepieceProtocol.decodeEnvelope(payload)) {
                     is EyepieceProtocol.Incoming.BridgePose -> {
                         val p = msg.pose
+                        // eyepiece-rpc Pose already delivers yaw/pitch/roll in degrees
                         glRenderer?.updatePose(p.yaw, p.pitch)
-                        val pitchDeg = if (kotlin.math.abs(p.pitch) <= 6.5f) (p.pitch * 57.29578f) else p.pitch
-                        val yawDeg = if (kotlin.math.abs(p.yaw) <= 6.5f) (p.yaw * 57.29578f) else p.yaw
-                        headGestures.onPose(pitchDeg)
+                        headGestures.onPose(p.pitch)
                         _telemetry.update {
-                            it.copy(poseYawDeg = yawDeg, posePitchDeg = pitchDeg, poseActive = p.active)
+                            it.copy(poseYawDeg = p.yaw, posePitchDeg = p.pitch, poseActive = p.active)
                         }
                     }
                     is EyepieceProtocol.Incoming.BridgePong -> {
@@ -518,6 +517,11 @@ class ScreenCastService : Service() {
                     is EyepieceProtocol.Incoming.ConfigureAck -> {
                         if (msg.status != EyepieceProtocol.CONFIGURE_READY) {
                             Log.w(TAG, "Bridge rejected configure: status=${msg.status}")
+                            val reason = when (msg.status) {
+                                3 -> "Las gafas rechazaron el modo seleccionado (el modo 3D SBS inalámbrico requiere reiniciar Remote Display en 3D; cambia a Cine 2D)."
+                                else -> "Las gafas rechazaron la configuración de vídeo (código ${msg.status})."
+                            }
+                            _telemetry.update { it.copy(errorMessage = reason, statusMessage = reason) }
                         }
                     }
                     else -> Unit

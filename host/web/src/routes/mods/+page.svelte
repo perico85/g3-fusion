@@ -8,7 +8,7 @@
   import { i18n, t } from "#web/i18n.svelte.ts";
   import { modIcon } from "#web/mod-icons.ts";
   import { getModuleGuide } from "#web/module-guides.ts";
-  import { BUNDLES, HAS_CAST_APK, HAS_RAVEN_ZIP } from "#web/site.ts";
+  import { BUNDLES, HAS_CAST_APK, HAS_DESKTOP_LINUX, HAS_DESKTOP_WIN, HAS_RAVEN_ZIP } from "#web/site.ts";
 
   const FEATURED_OPEN = new Set(["pcdisplay", "analog", "cinema_player", "cockpit_launcher"]);
 
@@ -200,6 +200,12 @@
       {/if}
       {#if HAS_CAST_APK}
         <a class="btn primary" href={assetUrl("downloads/G3FusionCast.apk")} download="G3FusionCast.apk"><Icon name="download" size={16} /> {i18n.lang === "es" ? "G3 Fusion Cast (APK Android)" : "G3 Fusion Cast (Android APK)"}</a>
+      {/if}
+      {#if HAS_DESKTOP_WIN}
+        <a class="btn primary" href={assetUrl("downloads/G3FusionDesktop-windows-x86_64.zip")} download="G3FusionDesktop-windows-x86_64.zip"><Icon name="download" size={16} /> {i18n.lang === "es" ? "G3 Fusion Desktop (Windows x64)" : "G3 Fusion Desktop (Windows x64)"}</a>
+      {/if}
+      {#if HAS_DESKTOP_LINUX}
+        <a class="btn" href={assetUrl("downloads/G3FusionDesktop-linux-x86_64.tar.gz")} download="G3FusionDesktop-linux-x86_64.tar.gz"><Icon name="download" size={16} /> {i18n.lang === "es" ? "G3 Fusion Desktop (Linux x64)" : "G3 Fusion Desktop (Linux x64)"}</a>
       {/if}
       {#if HAS_RAVEN_ZIP}
         <a class="btn" href={assetUrl("downloads/raven-g3-standalone.zip")} download="raven-g3-standalone.zip"><Icon name="download" size={16} /> {t("mods_dl_raven")}</a>

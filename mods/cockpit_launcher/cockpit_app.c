@@ -64,6 +64,7 @@ enum {
     ACT_NONE = 0,
     ACT_EXIT_DJI,
     ACT_LAUNCH_MOD,
+    ACT_TOGGLE_MOD,
     ACT_RELOAD_UI,
     ACT_PERS_THEME,
     ACT_PERS_SHAPE,
@@ -479,7 +480,7 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .kind = TG_ITEM_ACTION,
             .icon = TG_ICON_WIFI,
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, "backpack" });
+        }, (row_meta){ ACT_TOGGLE_MOD, 0, "backpack" });
     }
     if (g_has.head_gestures) {
         char sv[48] = "Off";
@@ -491,7 +492,7 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .kind = TG_ITEM_ACTION,
             .icon = TG_ICON_SETTINGS,
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, "head_gestures" });
+        }, (row_meta){ ACT_TOGGLE_MOD, 0, "head_gestures" });
     }
     if (g_has.network) {
         char sv[48] = "Off";
@@ -503,7 +504,7 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .kind = TG_ITEM_ACTION,
             .icon = TG_ICON_ROUTER,
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, "network" });
+        }, (row_meta){ ACT_TOGGLE_MOD, 0, "network" });
     }
 
     add_row((tg_ui_item){
@@ -1141,7 +1142,7 @@ int main(int argc, char **argv) {
 
         row_meta m = (sel >= 0 && sel < g_nrows) ? g_meta[sel] : (row_meta){ ACT_NONE, 0, NULL };
         int is_adjust = (m.kind >= ACT_PERS_THEME && m.kind <= ACT_PERS_LAUNCH_STYLE);
-        if (key == TG_UI_LEFT && !is_adjust) {
+        if (key == TG_UI_LEFT && !is_adjust && m.kind != ACT_CHECK_TOGGLE) {
             focus = 0;
             continue;
         }
@@ -1149,6 +1150,11 @@ int main(int argc, char **argv) {
         /* Dispatch actions */
         if (m.kind == ACT_EXIT_DJI && key == TG_UI_OK) {
             break;
+        } else if (m.kind == ACT_TOGGLE_MOD && key == TG_UI_OK && m.target) {
+            int r = queue_launch(m.target);
+            note_fail = (r != 0);
+            snprintf(note, sizeof note, "%s: %s", r == 0 ? "Toggled" : "Failed", m.target);
+            note_until = now + 2000;
         } else if (m.kind == ACT_LAUNCH_MOD && key == TG_UI_OK && m.target) {
             tg_ui_hide(ui);
             tg_ui_close(ui);

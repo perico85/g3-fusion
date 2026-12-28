@@ -61,12 +61,16 @@ pub fn parse_discovery_reply(raw: &str, ip: Ipv4Addr) -> Option<DiscoveredGoggle
     })
 }
 
-/// Validates that `host` is a plain IPv4 address and `port` is an unprivileged port (>= 1024).
+/// Validates that `host` is a private LAN IPv4 address (RFC1918, e.g. Goggles 3 hotspot
+/// `192.168.4.1` or home Wi-Fi) and `port` is an unprivileged port (>= 1024).
 pub fn validate_ipv4_port(host: &str, port: Option<u16>, default_port: u16) -> Result<SocketAddr, String> {
     let ip: Ipv4Addr = host
         .trim()
         .parse()
         .map_err(|_| "invalid IPv4 address (expected e.g. 192.168.4.1)".to_string())?;
+    if !ip.is_private() {
+        return Err("host must be a private local-network IPv4 address (e.g. 192.168.4.1)".into());
+    }
     let port = port.unwrap_or(default_port);
     if port < 1024 {
         return Err("port must be between 1024 and 65535".into());
@@ -324,6 +328,13 @@ mod tests {
             validate_ipv4_port("192.168.4.1", None, G3_CAST_HTTP_PORT).unwrap(),
             SocketAddr::from(([192, 168, 4, 1], 4178))
         );
+        assert_eq!(
+            validate_ipv4_port("10.0.0.42", Some(4178), G3_CAST_HTTP_PORT).unwrap(),
+            SocketAddr::from(([10, 0, 0, 42], 4178))
+        );
+        assert!(validate_ipv4_port("127.0.0.1", Some(4178), 4178).is_err());
+        assert!(validate_ipv4_port("169.254.169.254", Some(4178), 4178).is_err());
+        assert!(validate_ipv4_port("8.8.8.8", Some(4178), 4178).is_err());
         assert!(validate_ipv4_port("example.com", Some(4178), 4178).is_err());
         assert!(validate_ipv4_port("192.168.4.1", Some(80), 4178).is_err());
         assert!(validate_ipv4_port("192.168.4.1\r\nX: y", Some(4178), 4178).is_err());

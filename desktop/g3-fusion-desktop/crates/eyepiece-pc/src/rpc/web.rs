@@ -22,11 +22,12 @@ use std::{
     net::{Ipv4Addr, SocketAddr},
     path::{Path, PathBuf},
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc,
     },
     thread,
+    time::{Duration, Instant},
 };
 use subtle::ConstantTimeEq;
 use tokio::sync::{Notify, broadcast, mpsc as async_mpsc};
@@ -47,6 +48,13 @@ const DISCOVERY_ORIGINS: &[&str] = &[
 const DISCOVERY_ORIGIN_SUFFIXES: &[&str] = &[".tinkerglass-prs.pages.dev"];
 
 #[derive(Clone)]
+struct DvrTicket {
+    addr: SocketAddr,
+    clip_id: u32,
+    expires: Instant,
+}
+
+#[derive(Clone)]
 struct App {
     token: Arc<str>,
     hosts: Arc<HashSet<String>>,
@@ -58,6 +66,7 @@ struct App {
     previews: broadcast::Sender<Response>,
     next_client: Arc<AtomicU64>,
     picking: Arc<AtomicBool>,
+    dvr_tickets: Arc<Mutex<HashMap<String, DvrTicket>>>,
     shutdown: Arc<Notify>,
 }
 
@@ -78,11 +87,15 @@ struct G3HostQuery {
 }
 
 #[derive(Deserialize)]
-struct G3DvrDownloadQuery {
+struct G3DvrTicketQuery {
     host: String,
     port: Option<u16>,
     id: u32,
-    token: String,
+}
+
+#[derive(Deserialize)]
+struct G3DvrDownloadQuery {
+    ticket: String,
 }
 
 fn origin(value: &str) -> Result<(String, String), String> {
@@ -364,25 +377,93 @@ async fn g3_dvr(
     }
 }
 
+fn issue_dvr_ticket(
+    store: &Mutex<HashMap<String, DvrTicket>>,
+    addr: SocketAddr,
+    clip_id: u32,
+) -> Result<String, String> {
+    let mut raw = [0u8; 16];
+    getrandom::fill(&mut raw).map_err(|e| format!("generate download ticket: {e}"))?;
+    let ticket: String = raw.iter().map(|b| format!("{b:02x}")).collect();
+    let now = Instant::now();
+    let mut map = store.lock().map_err(|_| "ticket store poisoned".to_string())?;
+    map.retain(|_, v| v.expires > now);
+    if map.len() >= 64 {
+        if let Some(oldest_key) = map
+            .iter()
+            .min_by_key(|(_, v)| v.expires)
+            .map(|(k, _)| k.clone())
+        {
+            map.remove(&oldest_key);
+        }
+    }
+    map.insert(
+        ticket.clone(),
+        DvrTicket {
+            addr,
+            clip_id,
+            expires: now + Duration::from_secs(60),
+        },
+    );
+    Ok(ticket)
+}
+
+fn take_dvr_ticket(store: &Mutex<HashMap<String, DvrTicket>>, ticket: &str) -> Option<(SocketAddr, u32)> {
+    let now = Instant::now();
+    let mut map = store.lock().ok()?;
+    map.retain(|_, v| v.expires > now);
+    map.remove(ticket)
+        .filter(|t| t.expires > now)
+        .map(|t| (t.addr, t.clip_id))
+}
+
+/// Issues a short-lived single-use download ticket so the main RPC session token never appears in URLs.
+async fn g3_dvr_ticket(
+    State(app): State<App>,
+    headers: HeaderMap,
+    Query(query): Query<G3DvrTicketQuery>,
+) -> HttpResponse {
+    if !own_page(&app, &headers) {
+        return (StatusCode::FORBIDDEN, "Forbidden").into_response();
+    }
+    let addr = match g3_companion::validate_ipv4_port(&query.host, query.port, g3_companion::G3_CAST_HTTP_PORT) {
+        Ok(addr) => addr,
+        Err(error) => {
+            return (StatusCode::BAD_REQUEST, Json(serde_json::json!({ "error": error }))).into_response();
+        }
+    };
+    match issue_dvr_ticket(&app.dvr_tickets, addr, query.id) {
+        Ok(ticket) => (
+            [(header::CACHE_CONTROL, "no-store")],
+            Json(serde_json::json!({
+                "ticket": ticket,
+                "url": format!("/api/g3/dvr/download?ticket={ticket}"),
+            })),
+        )
+            .into_response(),
+        Err(error) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({ "error": error })),
+        )
+            .into_response(),
+    }
+}
+
 /// Streams a microSD DVR recording directly from the Goggles 3 HTTP companion (`:4178/api/dvr/<id>`).
 async fn g3_dvr_download(
     State(app): State<App>,
     headers: HeaderMap,
     Query(query): Query<G3DvrDownloadQuery>,
 ) -> HttpResponse {
-    let token_ok = query.token.len() == app.token.len()
-        && bool::from(query.token.as_bytes().ct_eq(app.token.as_bytes()));
     let site_ok = headers
         .get("sec-fetch-site")
         .is_none_or(|value| value == "same-origin" || value == "none");
-    if !token_ok || !site_ok {
+    if !site_ok {
         return (StatusCode::FORBIDDEN, "Forbidden").into_response();
     }
-    let addr = match g3_companion::validate_ipv4_port(&query.host, query.port, g3_companion::G3_CAST_HTTP_PORT) {
-        Ok(addr) => addr,
-        Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
+    let Some((addr, clip_id)) = take_dvr_ticket(&app.dvr_tickets, query.ticket.trim()) else {
+        return (StatusCode::FORBIDDEN, "Invalid or expired download ticket").into_response();
     };
-    let clip_id = query.id;
     let opened = match tokio::task::spawn_blocking(move || g3_companion::open_dvr_stream(addr, clip_id)).await {
         Ok(Ok(stream)) => stream,
         Ok(Err(error)) => return (StatusCode::BAD_GATEWAY, error).into_response(),
@@ -853,6 +934,7 @@ pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError>
         previews,
         next_client: Arc::new(AtomicU64::new(1)),
         picking: Arc::new(AtomicBool::new(false)),
+        dvr_tickets: Arc::new(Mutex::new(HashMap::new())),
         shutdown: shutdown.clone(),
     };
     let router = Router::new()
@@ -864,6 +946,7 @@ pub(super) fn run(startup: Startup, options: WebOptions) -> Result<(), WebError>
         .route("/api/g3/discover", get(g3_discover))
         .route("/api/g3/info", get(g3_info))
         .route("/api/g3/dvr", get(g3_dvr))
+        .route("/api/g3/dvr/ticket", get(g3_dvr_ticket))
         .route("/api/g3/dvr/download", get(g3_dvr_download))
         .fallback_service(ServeDir::new(site))
         .layer(middleware::from_fn_with_state(app.clone(), protect))
@@ -1074,6 +1157,17 @@ mod tests {
         ] {
             assert!(!discovery_origin_allowed(denied, &extra), "{denied}");
         }
+    }
+
+    #[test]
+    fn dvr_tickets_are_single_use_and_bind_target() {
+        let store = Mutex::new(HashMap::new());
+        let addr = SocketAddr::from(([192, 168, 4, 1], 4178));
+        let ticket = issue_dvr_ticket(&store, addr, 7).unwrap();
+        assert_eq!(ticket.len(), 32);
+        assert_eq!(take_dvr_ticket(&store, &ticket), Some((addr, 7)));
+        assert_eq!(take_dvr_ticket(&store, &ticket), None);
+        assert_eq!(take_dvr_ticket(&store, "nonexistent"), None);
     }
 
     #[test]

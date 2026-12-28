@@ -394,6 +394,36 @@ static inline int cl_has_video_ext(const char *name) {
     return !strcasecmp(e, ".mov") || !strcasecmp(e, ".mp4");
 }
 
+static inline void cl_media_insert(cl_media_list *out, const char *name, const char *folder,
+                                   const char *full_path, unsigned long long bytes, time_t mtime) {
+    out->total_clips++;
+    out->total_bytes += bytes;
+    int slot = -1;
+    if (out->n < CL_MEDIA_MAX) {
+        slot = out->n++;
+    } else {
+        int oldest = 0;
+        for (int i = 1; i < out->n; i++) {
+            if (out->items[i].mtime < out->items[oldest].mtime ||
+                (out->items[i].mtime == out->items[oldest].mtime &&
+                 strcmp(out->items[i].name, out->items[oldest].name) < 0)) {
+                oldest = i;
+            }
+        }
+        if (mtime > out->items[oldest].mtime ||
+            (mtime == out->items[oldest].mtime && strcmp(name, out->items[oldest].name) > 0)) {
+            slot = oldest;
+        }
+    }
+    if (slot < 0) return;
+    cl_media_item *it = &out->items[slot];
+    snprintf(it->name, sizeof it->name, "%.63s", name);
+    snprintf(it->folder, sizeof it->folder, "%.31s", folder);
+    snprintf(it->full_path, sizeof it->full_path, "%.255s", full_path);
+    it->bytes = bytes;
+    it->mtime = mtime;
+}
+
 static inline void cl_media_scan(const char *dcim_root, cl_media_list *out) {
     memset(out, 0, sizeof *out);
     if (!dcim_root || !*dcim_root) return;
@@ -407,16 +437,7 @@ static inline void cl_media_scan(const char *dcim_root, cl_media_list *out) {
         struct stat sst;
         if (stat(sub, &sst) < 0) continue;
         if (S_ISREG(sst.st_mode) && cl_has_video_ext(d->d_name)) {
-            out->total_clips++;
-            out->total_bytes += (unsigned long long)sst.st_size;
-            if (out->n < CL_MEDIA_MAX) {
-                cl_media_item *it = &out->items[out->n++];
-                snprintf(it->name, sizeof it->name, "%.63s", d->d_name);
-                snprintf(it->folder, sizeof it->folder, "DCIM");
-                snprintf(it->full_path, sizeof it->full_path, "%.255s", sub);
-                it->bytes = (unsigned long long)sst.st_size;
-                it->mtime = sst.st_mtime;
-            }
+            cl_media_insert(out, d->d_name, "DCIM", sub, (unsigned long long)sst.st_size, sst.st_mtime);
             continue;
         }
         if (!S_ISDIR(sst.st_mode)) continue;
@@ -429,16 +450,7 @@ static inline void cl_media_scan(const char *dcim_root, cl_media_list *out) {
             snprintf(fp, sizeof fp, "%.185s/%.63s", sub, e->d_name);
             struct stat fst;
             if (stat(fp, &fst) < 0 || !S_ISREG(fst.st_mode)) continue;
-            out->total_clips++;
-            out->total_bytes += (unsigned long long)fst.st_size;
-            if (out->n < CL_MEDIA_MAX) {
-                cl_media_item *it = &out->items[out->n++];
-                snprintf(it->name, sizeof it->name, "%.63s", e->d_name);
-                snprintf(it->folder, sizeof it->folder, "%.31s", d->d_name);
-                snprintf(it->full_path, sizeof it->full_path, "%.255s", fp);
-                it->bytes = (unsigned long long)fst.st_size;
-                it->mtime = fst.st_mtime;
-            }
+            cl_media_insert(out, e->d_name, d->d_name, fp, (unsigned long long)fst.st_size, fst.st_mtime);
         }
         closedir(sd);
     }

@@ -166,9 +166,16 @@ export async function buildDvrDownloadUrl(
     host: host.trim(),
     port: String(port),
     id: String(clipId),
-    token,
   });
-  return `/api/g3/dvr/download?${qs.toString()}`;
+  const res = await fetcher(`/api/g3/dvr/ticket?${qs.toString()}`, {
+    cache: "no-store",
+    headers: { "x-eyepiece-token": token },
+  });
+  const body = (await res.json().catch(() => ({}))) as { ticket?: string; url?: string; error?: string };
+  if (!res.ok || body.error || !body.ticket) {
+    throw new Error(body.error ?? `Download ticket failed (${res.status})`);
+  }
+  return body.url ?? `/api/g3/dvr/download?ticket=${encodeURIComponent(body.ticket)}`;
 }
 
 export function extractHostIp(hostValue: unknown): string {

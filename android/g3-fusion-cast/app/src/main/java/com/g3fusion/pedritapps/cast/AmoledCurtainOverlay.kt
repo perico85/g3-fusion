@@ -19,13 +19,15 @@ import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * AMOLED Black Curtain overlay (SYSTEM_ALERT_WINDOW):
- * Turns the phone's OLED screen pitch-black at minimal brightness while YouTube / video keeps
- * casting to the DJI Goggles 3. Blind-friendly gestures:
+ * Low-brightness Transparent Touch-Lock & Blind Gesture Dimmer (SYSTEM_ALERT_WINDOW):
+ * Drops the phone's physical screen backlight to hardware minimum (screenBrightness = 0.01f)
+ * using a fully transparent window (alpha 0x01) so Android's MediaProjection captures the
+ * clean video stream underneath instead of black pixels.
+ * Blind-friendly gestures:
  *   - Double-tap: Play / Pause
  *   - Swipe Left / Right: Rewind / Fast-Forward
  *   - Swipe Up / Down: Volume Up / Down
- *   - Long-press: Dismiss curtain
+ *   - Long-press: Dismiss dimmer / touch lock
  */
 class AmoledCurtainOverlay(
     private val context: Context,
@@ -55,26 +57,34 @@ class AmoledCurtainOverlay(
         val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
         wm = windowManager
 
+        // Transparent touch-catcher: keeps MediaProjection capture 100% clean while
+        // params.screenBrightness = 0.01f dims the phone's hardware OLED backlight.
         val root = FrameLayout(context).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.TRANSPARENT)
             keepScreenOn = true
         }
         val hint = TextView(context).apply {
-            text = "Cortina AMOLED · Doble toque: Pausa · Desliza: Vol/±10s · Mantén: Salir"
-            setTextColor(0x5594A3B8)
+            text = "Brillo mínimo + Bloqueo táctil · Mantén pulsado para salir"
+            setTextColor(0xE6E2E8F0.toInt())
+            setBackgroundColor(0xB809121A.toInt())
             textSize = 12f
             gravity = Gravity.CENTER
-            setPadding(32, 24, 32, 48)
+            setPadding(28, 14, 28, 14)
         }
         root.addView(
             hint,
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM,
-            ),
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+            ).apply {
+                bottomMargin = 56
+            },
         )
         hintView = hint
+
+        // Hide the hint pill after 2.2s so zero overlay text appears in the goggles stream
+        mainHandler.postDelayed({ hintView?.visibility = View.INVISIBLE }, 2200L)
 
         val detector = GestureDetector(
             context,
@@ -131,8 +141,9 @@ class AmoledCurtainOverlay(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
-            PixelFormat.OPAQUE,
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT,
         ).apply {
             screenBrightness = 0.01f
         }
@@ -150,15 +161,15 @@ class AmoledCurtainOverlay(
     private fun flashFeedback(msg: String) {
         val tv = hintView ?: return
         tv.text = msg
-        tv.setTextColor(0xAA38BDF8.toInt())
+        tv.visibility = View.VISIBLE
         mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed({
-            tv.text = "Cortina AMOLED · Doble toque: Pausa · Desliza: Vol/±10s · Mantén: Salir"
-            tv.setTextColor(0x5594A3B8)
-        }, 1400L)
+            tv.visibility = View.INVISIBLE
+        }, 1200L)
     }
 
     private fun detachOverlay() {
+        mainHandler.removeCallbacksAndMessages(null)
         val v = rootView
         if (v != null) {
             runCatching { wm?.removeViewImmediate(v) }

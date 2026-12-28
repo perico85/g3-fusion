@@ -41,6 +41,9 @@ export const SKIP_WAITING = "skip-waiting";
 /** SvelteKit's version file (`updated.check()`): from the cache, it always names the running build */
 const VERSION_FILE = "_app/version.json";
 
+/** Large optional downloads and showcase videos stay network-only so SW install stays lightweight. */
+export const isPrecachedAsset = (path: string) => !path.startsWith("downloads/") && !/^showcase\/.+\.mp4$/i.test(path);
+
 /** Everything precached, as paths relative to the base path. */
 export const precachePaths = (b: Build) => [...new Set([...b.prerendered, VERSION_FILE, ...b.assets, ...b.immutable, "fallback.html"])];
 
@@ -105,7 +108,7 @@ export function serviceWorker(scope: WorkerScope, build: Build) {
     if (precached.has(url.href)) e.respondWith(answer(url.href, req));
     else if (req.mode === "navigate" && url.origin === base.origin &&
       url.pathname.startsWith(`${base.pathname}mod/`) &&
-      /^mod\/(?:local(?:\/[^/]+)?|[^/]*\.[^/]+\/[^/]+\/[^/]+(?:\/[^/]+)?)\/?$/.test(url.pathname.slice(base.pathname.length)))
+      /^mod\/(?:local(?:\/[^/]+)?|installed\/[^/]+|[^/]*\.[^/]+\/[^/]+\/[^/]+(?:\/[^/]+)?)\/?$/.test(url.pathname.slice(base.pathname.length)))
       e.respondWith(answer(new URL("fallback.html", base).href, req));
     // /app → /app/, as the static host would redirect (pages are folders: trailingSlash "always")
     else if (req.mode === "navigate" && precached.has(`${url.href}/`)) e.respondWith(Response.redirect(`${url.href}/${search}`, 301));

@@ -277,7 +277,10 @@ static int cv_cb_pop(void *inst, int8_t plane, void *fb, void *user)
 static int cv_cb_frame_full(void *user, void *desc)
 {
     cinema_vdec_t *v = (cinema_vdec_t *)user;
-    if (v->stop) { cv_queue_return(v, desc); return 0; }
+    if (v->stop || CV_U32(desc, CV_FRM_VAL_A) == 0 || CV_U32(desc, CV_FRM_VAL_B) == 0) {
+        cv_queue_return(v, desc);
+        return 0;
+    }
     pthread_mutex_lock(&v->mu);
     int slot = -1;
     for (int i = 0; i < 32; i++) if (!v->held[i].fb) { slot = i; break; }
@@ -380,12 +383,12 @@ static inline int cinema_vdec_open(cinema_vdec_t *v, int codec, int w, int h, in
             cv_hal.crop_set(v->disp[i], v->plane[i], &c);
         }
         cv_blend_t bl = { 0 };
-        bl.enable = 1; bl.glb_alpha_val = 255; bl.order = 0;
+        bl.enable = 1; bl.glb_alpha_en = 1; bl.glb_alpha_val = 255; bl.order = 0;
         const int show_w = v->stereo ? (w / 2) : w;
         const int pan_w  = v->stereo ? 1280 : 1920;
         const int pan_h  = v->stereo ? 720 : 1080;
-        if (show_w < pan_w) bl.hoffset = (pan_w - show_w) / 2;
-        if (h < pan_h) bl.voffset = (pan_h - h) / 2;
+        if (show_w < pan_w) bl.hoffset = ((pan_w - show_w) / 2) & ~1;
+        if (h < pan_h) bl.voffset = ((pan_h - h) / 2) & ~1;
         cv_hal.blending_set(v->disp[i], v->plane[i], &bl);
     }
 

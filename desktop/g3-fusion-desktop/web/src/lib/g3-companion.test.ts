@@ -54,6 +54,12 @@ describe("g3-companion helpers", () => {
         return new Response(JSON.stringify({ token: "tok123" }), { status: 200 });
       }
       expect((init?.headers as Record<string, string>)["x-eyepiece-token"]).toBe("tok123");
+      if (url.startsWith("/api/g3/dvr/ticket?")) {
+        return new Response(
+          JSON.stringify({ ticket: "abc123", url: "/api/g3/dvr/download?ticket=abc123" }),
+          { status: 200 },
+        );
+      }
       return new Response(
         JSON.stringify({
           devices: [
@@ -77,6 +83,7 @@ describe("g3-companion helpers", () => {
     expect(devices[0].host_port).toBe("192.168.4.1:4175");
 
     const dl = await buildDvrDownloadUrl("192.168.4.1", 2, 4178, mockFetch);
-    expect(dl).toBe("/api/g3/dvr/download?host=192.168.4.1&port=4178&id=2&token=tok123");
+    expect(dl).toBe("/api/g3/dvr/download?ticket=abc123");
+    expect(dl).not.toContain("token=");
   });
 });

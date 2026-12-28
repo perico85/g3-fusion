@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { test } from "node:test";
-import { cacheName, serviceWorker, SKIP_WAITING, type Build } from "../src/lib/offline.ts";
+import { cacheName, isPrecachedAsset, serviceWorker, SKIP_WAITING, type Build } from "../src/lib/offline.ts";
 import { fakeWorker } from "./fakeworker.ts";
 
 const ORIGIN = "https://example.test";
@@ -73,6 +73,8 @@ test("pages, code and bundle come from the cache only, offline too", async () =>
   assert.equal(await (await w.fetch(`${BASE}mod/github.com/example/horizon_guide/v1.0.0`, "navigate"))!.text(), "<html>shell 4</html>");
   assert.equal(await (await w.fetch(`${BASE}mod/local/my%20mod`, "navigate"))!.text(), "<html>shell 4</html>");
   assert.equal(await (await w.fetch(`${BASE}mod/local`, "navigate"))!.text(), "<html>shell 4</html>");
+  assert.equal(await (await w.fetch(`${BASE}mod/installed/analog`, "navigate"))!.text(), "<html>shell 4</html>");
+  assert.equal(await (await w.fetch(`${BASE}mod/installed/analog/`, "navigate"))!.text(), "<html>shell 4</html>");
   const r = (await w.fetch(`${BASE}app?x=1`, "navigate"))!;   // as the static host: /app → /app/
   assert.equal(r.status, 301);
   assert.equal(r.headers.get("location"), `${BASE}app/?x=1`);
@@ -83,7 +85,13 @@ test("pages, code and bundle come from the cache only, offline too", async () =>
   assert.equal(await w.fetch(`${BASE}mod/github.com/example/horizon_guide`, "cors"), undefined);
   assert.equal(await w.fetch(`${BASE}mod/github.com/example/horizon_guide/extra/path`, "navigate"), undefined);
   assert.equal(await w.fetch(`${BASE}mod/local/my-mod/extra`, "navigate"), undefined);
+  assert.equal(await w.fetch(`${BASE}mod/installed/analog/extra`, "navigate"), undefined);
   assert.equal(await w.fetch("https://other.test/tinkerglass/mod/github.com/example/horizon_guide", "navigate"), undefined);
+  assert.equal(isPrecachedAsset("bundle/tinkerglass.zip"), true);
+  assert.equal(isPrecachedAsset("downloads/G3FusionDesktop-windows-x86_64.zip"), false);
+  assert.equal(isPrecachedAsset("downloads/G3FusionCast.apk"), false);
+  assert.equal(isPrecachedAsset("showcase/g3-boot-launcher.mp4"), false);
+  assert.equal(isPrecachedAsset("showcase/launcher-hero.png"), true);
 });
 
 test("activation deletes this site's older caches, not other sites' on the origin, and takes control", async () => {

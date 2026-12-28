@@ -172,24 +172,24 @@ static int play_movie(const cinema_movie_t *mv, const cinema_cfg_t *cfg)
                 if (!(pf[i].revents & POLLIN)) continue;
                 while (read(pf[i].fd, &ev, sizeof ev) == (ssize_t)sizeof ev) {
                     if (ev.type != EV_KEY || ev.value != 1) continue;
-                    if (ev.code == KEY_BACK && mono_us() >= start_guard_us) {
+                    if (ev.code == TG_KEY_BACK_CODE && mono_us() >= start_guard_us) {
                         exit_now = 1;
-                    } else if (ev.code == KEY_ENTER) {
+                    } else if (ev.code == TG_KEY_OK_CODE) {
                         paused = !paused;
                         if (!paused && idx < d.nsamples) {
                             origin_us = mono_us();
                             base_pts = d.sample_pts_us[idx];
                         }
-                    } else if (ev.code == KEY_RIGHT || ev.code == KEY_LEFT) {
+                    } else if (ev.code == TG_KEY_RIGHT_CODE || ev.code == TG_KEY_LEFT_CODE) {
                         const uint64_t cur = idx < d.nsamples ? d.sample_pts_us[idx] : d.duration_us;
                         const uint64_t delta = (uint64_t)cfg->seek_sec * 1000000ULL;
-                        uint64_t want = ev.code == KEY_RIGHT
+                        uint64_t want = ev.code == TG_KEY_RIGHT_CODE
                             ? (cur + delta < d.duration_us ? cur + delta : d.duration_us)
                             : (cur > delta ? cur - delta : 0ULL);
                         idx = mp4_seek_us(&d, want);
                         origin_us = mono_us();
                         base_pts = d.sample_pts_us[idx];
-                    } else if (ev.code == KEY_UP) {
+                    } else if (ev.code == TG_KEY_UP_CODE) {
                         idx = 0u;
                         origin_us = mono_us();
                         base_pts = 0ULL;
@@ -304,7 +304,7 @@ int main(void)
             };
             items[n++] = (tg_ui_item){
                 .label = "Audio Note (Goggles 3 Hardware)",
-                .detail = "G3 has no speaker or Bluetooth audio. Use PC Display Cinema from your phone for BT earbuds.",
+                .detail = "G3 has no speaker or Bluetooth audio. Use Remote Display / G3 Fusion Cast for BT earbuds.",
                 .value = "Video only",
                 .kind = TG_ITEM_ROW,
                 .icon = TG_ICON_INFO,
@@ -328,7 +328,7 @@ int main(void)
             items[n++] = (tg_ui_item){
                 .label = "Loop Playback",
                 .detail = "Restart movie automatically when it finishes",
-                .pos = cfg.loop_video ? 1 : 0,
+                .value = cfg.loop_video ? "1" : "0",
                 .kind = TG_ITEM_TOGGLE,
                 .icon = TG_ICON_REBOOT,
             };
@@ -370,6 +370,23 @@ int main(void)
         if (key == TG_UI_NONE) continue;
         note[0] = 0; note_fail = 0;
 
+        if (key == TG_UI_POINT || key == TG_UI_CLICK) {
+            tg_ui_target hit = tg_ui_hit(ui);
+            if (hit.zone == TG_UI_TAB && hit.index >= 0 && hit.index < 2) {
+                if (tab != hit.index) { tab = hit.index; sel = 0; }
+                focus = (key == TG_UI_CLICK) ? 1 : 0;
+                continue;
+            }
+            if (hit.zone == TG_UI_ITEM && hit.index >= 0 && hit.index < n) {
+                focus = 1;
+                sel = hit.index;
+                if (key == TG_UI_POINT) continue;
+                key = (hit.part == TG_UI_PREV) ? TG_UI_LEFT : TG_UI_OK;
+            } else {
+                continue;
+            }
+        }
+
         if (!focus) {
             if (key == TG_UI_UP && tab > 0) { tab--; sel = 0; }
             else if (key == TG_UI_DOWN && tab < 1) { tab++; sel = 0; }
@@ -386,7 +403,7 @@ int main(void)
         }
 
         if (tab == 0 && key == TG_UI_OK) {
-            const int rescan_idx = (lib.count == 0 ? 2 : lib.count + 2);
+            const int rescan_idx = (lib.count == 0 ? 3 : lib.count + 2);
             if (lib.count > 0 && sel >= 1 && sel <= lib.count) {
                 const cinema_movie_t mv = lib.items[sel - 1];
                 tg_ui_close(ui);

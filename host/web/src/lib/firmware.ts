@@ -18,9 +18,9 @@ export function firmwareWarning(fw: FirmwareInfo | null, connected: boolean): Fi
   return {
     title: fw.version ? `Untested firmware ${fw.version}` : "Unknown firmware",
     body: (fw.latest
-      ? `tinkerglass is tested on firmware ${fw.latest} only. Mods may crash the goggles' menu (it comes back by itself) ` +
+      ? `G3 Fusion is tested on firmware ${fw.latest} only. Mods may crash the goggles' menu (it comes back by itself) ` +
         `or not work at all.${advisory}`
-      : `tinkerglass has no fully tested firmware for the ${platformName(fw.platform)} yet. Mods may crash the goggles' menu (it comes back by itself) ` +
+      : `G3 Fusion has no fully tested firmware for the ${platformName(fw.platform)} yet. Mods may crash the goggles' menu (it comes back by itself) ` +
         `or not work at all.`) + flat,
   };
 }

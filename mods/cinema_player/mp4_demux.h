@@ -266,7 +266,9 @@ static inline void mp4_walk_trak(FILE *fp, uint64_t end, mp4_trak_tmp_t *t)
             if (fread(b, 1, 12, fp) == 12) {
                 t->const_sz = mp4_be32(b + 4);
                 t->nsamples = mp4_be32(b + 8);
-                if (t->const_sz == 0u && t->nsamples > 0u && t->nsamples < 5000000u) {
+                if (t->nsamples >= 5000000u) {
+                    t->nsamples = 0u;
+                } else if (t->const_sz == 0u && t->nsamples > 0u) {
                     t->sizes = (uint32_t *)malloc(t->nsamples * sizeof(uint32_t));
                     uint8_t *raw = (uint8_t *)malloc(t->nsamples * 4u);
                     if (t->sizes && raw && fread(raw, 4, t->nsamples, fp) == t->nsamples) {
@@ -350,21 +352,20 @@ static inline void mp4_walk_trak(FILE *fp, uint64_t end, mp4_trak_tmp_t *t)
 
 static inline int mp4_commit_trak(mp4_demux_t *m, mp4_trak_tmp_t *t)
 {
-    if (!t->is_video || !t->codec || t->nsamples == 0u || !t->stsc || !t->chunks || !t->timescale)
+    if (!t->is_video || !t->codec || t->nsamples == 0u || !t->stsc || t->nstsc == 0u ||
+        !t->chunks || !t->timescale || (t->const_sz == 0u && !t->sizes))
         return -1;
     uint64_t *offs = (uint64_t *)malloc(t->nsamples * sizeof(uint64_t));
     uint64_t *pts  = (uint64_t *)malloc(t->nsamples * sizeof(uint64_t));
     if (!offs || !pts) { free(offs); free(pts); return -1; }
 
-    /* Expand stsc + stco/co64 + stsz into per-sample file offsets */
-    uint32_t s = 0u;
+    /* Expand stsc + stco/co64 + stsz into per-sample file offsets in O(nchunks + nstsc) */
+    uint32_t s = 0u, ri = 0u;
     for (uint32_t ci = 0; ci < t->nchunks && s < t->nsamples; ci++) {
         const uint32_t chunk_num = ci + 1u;
-        uint32_t spc = 1u;
-        for (uint32_t r = 0; r < t->nstsc; r++) {
-            if (t->stsc[r].first_chunk <= chunk_num) spc = t->stsc[r].samples_per_chunk;
-            else break;
-        }
+        while (ri + 1u < t->nstsc && t->stsc[ri + 1u].first_chunk <= chunk_num) ri++;
+        const uint32_t spc = (t->stsc[ri].first_chunk <= chunk_num && t->stsc[ri].samples_per_chunk > 0u)
+            ? t->stsc[ri].samples_per_chunk : 1u;
         uint64_t pos = t->chunks[ci];
         for (uint32_t k = 0; k < spc && s < t->nsamples; k++, s++) {
             offs[s] = pos;

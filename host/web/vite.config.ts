@@ -22,6 +22,8 @@ const bundles = Object.fromEntries(KNOWN_PLATFORMS.map((platform) => {
 }));
 const hasRavenZip = existsSync(fileURLToPath(new URL("static/downloads/raven-g3-standalone.zip", import.meta.url)));
 const hasCastApk = existsSync(fileURLToPath(new URL("static/downloads/G3FusionCast.apk", import.meta.url)));
+const hasDesktopWin = existsSync(fileURLToPath(new URL("static/downloads/G3FusionDesktop-windows-x86_64.zip", import.meta.url)));
+const hasDesktopLinux = existsSync(fileURLToPath(new URL("static/downloads/G3FusionDesktop-linux-x86_64.tar.gz", import.meta.url)));
 const base = (process.env.TG_BASE ?? "") as "" | `/${string}`;
 const staticAdapter = adapter({ strict: true, fallback: "fallback.html" });
 
@@ -51,6 +53,8 @@ export default defineConfig({
     "import.meta.env.VITE_TG_BUNDLES": JSON.stringify(JSON.stringify(bundles)),
     "import.meta.env.VITE_G3F_HAS_RAVEN_ZIP": JSON.stringify(hasRavenZip ? "1" : ""),
     "import.meta.env.VITE_G3F_HAS_CAST_APK": JSON.stringify(hasCastApk ? "1" : ""),
+    "import.meta.env.VITE_G3F_HAS_DESKTOP_WIN": JSON.stringify(hasDesktopWin ? "1" : ""),
+    "import.meta.env.VITE_G3F_HAS_DESKTOP_LINUX": JSON.stringify(hasDesktopLinux ? "1" : ""),
     // the mod bundle's version rule (buildVersion: -dev-/-pr- suffixes), so the footer matches it
     "import.meta.env.VITE_TG_VERSION": JSON.stringify(buildVersion(repo)),
   },
