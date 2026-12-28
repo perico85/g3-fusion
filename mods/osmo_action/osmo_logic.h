@@ -167,6 +167,28 @@ static inline int osmo_cfg_save_file(const char *path, const osmo_cfg_t *c)
     return 0;
 }
 
+/* Resolve osmo_action.conf safely even when osmo_action_cli is invoked by ANOTHER mod
+ * (such as head_gestures_daemon) whose inherited environment sets TG_MOD_ID=head_gestures
+ * and TG_CONFIG_FILE=.../head_gestures.conf. */
+static inline void osmo_resolve_config_path(const char *env_mod_id, const char *env_cfg_file,
+                                            const char *default_cfg_dir, char *out, size_t cap)
+{
+    if (!out || cap == 0) return;
+    if (env_cfg_file && *env_cfg_file) {
+        if (!env_mod_id || !*env_mod_id || !strcmp(env_mod_id, "osmo_action")) {
+            snprintf(out, cap, "%s", env_cfg_file);
+            return;
+        }
+        const char *slash = strrchr(env_cfg_file, '/');
+        if (slash && slash > env_cfg_file) {
+            snprintf(out, cap, "%.*s/osmo_action.conf", (int)(slash - env_cfg_file), env_cfg_file);
+            return;
+        }
+    }
+    snprintf(out, cap, "%s/osmo_action.conf",
+             (default_cfg_dir && *default_cfg_dir) ? default_cfg_dir : "/data/tinkerglass/config");
+}
+
 /* Parse "CAM AA:BB:CC:DD:EE:FF|-48|0x18|Osmo Action 6|DJI Action 6" */
 static inline bool osmo_parse_scan_line(const char *line, osmo_scan_item_t *out)
 {

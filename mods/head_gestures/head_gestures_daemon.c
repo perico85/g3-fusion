@@ -61,7 +61,9 @@
 #define SD_ROOT_PATH "/mnt/media_rw/sdcard0"
 
 static volatile sig_atomic_t g_quit;
+static volatile sig_atomic_t g_recenter_req;
 static void on_sig(int sig) { (void)sig; g_quit = 1; }
+static void on_usr1(int sig) { (void)sig; g_recenter_req = 1; }
 
 static char g_run_dir[256];
 static char g_run_root[256];
@@ -278,6 +280,17 @@ static void run_osmo_toggle(osmo_cli_res_t *res) {
         dup2(pfd[1], STDOUT_FILENO);
         dup2(pfd[1], STDERR_FILENO);
         close(pfd[1]);
+        /* Isolate target mod env so osmo_action_cli reads osmo_action.conf (not head_gestures.conf) */
+        char ocfg[300], orun[300];
+        const char *slash = strrchr(g_cfg_file, '/');
+        if (slash && slash > g_cfg_file)
+            snprintf(ocfg, sizeof ocfg, "%.*s/osmo_action.conf", (int)(slash - g_cfg_file), g_cfg_file);
+        else
+            snprintf(ocfg, sizeof ocfg, "%s/osmo_action.conf", TG_PATH_CONFIG);
+        snprintf(orun, sizeof orun, "%s/osmo_action", g_run_root);
+        setenv("TG_MOD_ID", "osmo_action", 1);
+        setenv("TG_CONFIG_FILE", ocfg, 1);
+        setenv("TG_RUN_DIR", orun, 1);
         execl(cli, "osmo_action_cli", "toggle", (char *)NULL);
         _exit(127);
     }
@@ -607,6 +620,41 @@ static int parent_alive(pid_t watch_pid) {
     return kill(watch_pid, 0) == 0 || errno == EPERM;
 }
 
+static int app_in_front(void) {
+    char p[300];
+    snprintf(p, sizeof p, "%s/%s", g_run_root, TG_FILE_GUI_HIDDEN);
+    return access(p, F_OK) == 0;
+}
+
+/* Drain all buffered IMU samples after any blocking action (e.g. BLE or Real View) and
+ * re-anchor neutral attitude with a fresh cooldown so stale backlog never fires phantom gestures. */
+static void drain_and_recenter_imu(int hub_fd, hg_detector *det,
+                                   float *last_yaw, float *last_pitch, uint64_t *last_t_us,
+                                   int *have_imu, uint64_t cooldown_us) {
+    if (hub_fd >= 0) {
+        tg_hub_msg m;
+        for (int i = 0; i < 600; i++) {
+            int r = tg_hub_recv(hub_fd, &m, 0);
+            if (r <= 0) break;
+            if (m.hdr.type == TG_HUB_SAMPLE && m.hdr.topic == TG_HUB_TOPIC_IMU) {
+                float y, p, roll;
+                tg_hub_imu_ypr(&m.u.imu, &y, &p, &roll);
+                *last_yaw = y;
+                *last_pitch = p;
+                *last_t_us = m.u.imu.t_us;
+                *have_imu = 1;
+                det->roll_deg = roll;
+            }
+        }
+    }
+    if (*have_imu) {
+        hg_detector_recenter(det, *last_yaw, *last_pitch, *last_t_us);
+        /* Skip warmup (already active) and apply explicit post-action refractory cooldown */
+        det->anchor_us = (*last_t_us > HG_WARMUP_US) ? (*last_t_us - HG_WARMUP_US) : 0;
+        det->cooldown_until_us = *last_t_us + cooldown_us;
+    }
+}
+
 /* ---- Main Daemon Loop ----------------------------------------------------- */
 
 static int run_daemon(pid_t watch_pid) {
@@ -618,6 +666,10 @@ static int run_daemon(pid_t watch_pid) {
     sigaction(SIGTERM, &sa, NULL);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGHUP, &sa, NULL);
+    struct sigaction su;
+    memset(&su, 0, sizeof su);
+    su.sa_handler = on_usr1;
+    sigaction(SIGUSR1, &su, NULL);
 
     int lk = open(g_lock_path, O_RDWR | O_CREAT | O_CLOEXEC, 0644);
     if (lk < 0) return 1;
@@ -646,6 +698,9 @@ static int run_daemon(pid_t watch_pid) {
     memset(&tel, 0, sizeof tel);
 
     int hub_fd = -1, hub_busy = 0, warned = 0;
+    int have_imu = 0;
+    float last_yaw = 0.0f, last_pitch = 0.0f;
+    uint64_t last_t_us = 0;
     int64_t next_hub_try = 0, last_cfg = 0, last_hw = 0, last_draw = 0, last_parent = 0;
 
     enum { SHOW_NONE = 0, SHOW_HUD, SHOW_TOAST };
@@ -691,8 +746,23 @@ static int run_daemon(pid_t watch_pid) {
             }
         }
 
+        /* Manual "Calibrate Head Center" trigger via SIGUSR1 (`head_gestures_daemon recenter`) */
+        if (g_recenter_req) {
+            g_recenter_req = 0;
+            drain_and_recenter_imu(hub_fd, &det, &last_yaw, &last_pitch, &last_t_us, &have_imu, 1200000ULL);
+            if (cfg.beep_feedback) play_ui_beep('s');
+            snprintf(toast_title, sizeof toast_title, "CENTER CALIBRATED");
+            snprintf(toast_sub, sizeof toast_sub, "Neutral yaw 0° · pitch 0° saved");
+            toast_dot = TG_UI_DOT_GREEN;
+            show_mode = SHOW_TOAST;
+            show_until = now_ms() + 2400;
+            last_draw = 0;
+            tgc_log('I', "head_gestures", "neutral center calibrated (yaw=%.1f pitch=%.1f)", last_yaw, last_pitch);
+        }
+
         /* Receive 100 Hz IMU samples (or sleep 50 ms if hub offline) */
         int gest = HG_GEST_NONE;
+        int paused_by_app = app_in_front();
         if (hub_fd >= 0) {
             tg_hub_msg m;
             int r = tg_hub_recv(hub_fd, &m, 50);
@@ -700,13 +770,25 @@ static int run_daemon(pid_t watch_pid) {
                 tgc_log('W', "head_gestures", "core.hub connection lost; reconnecting");
                 tg_hub_close(hub_fd);
                 hub_fd = -1;
+                have_imu = 0;
                 hg_detector_reset(&det);
             } else if (r > 0) {
                 if (m.hdr.type == TG_HUB_SAMPLE && m.hdr.topic == TG_HUB_TOPIC_IMU) {
                     hub_busy = 0;
                     float yaw, pitch, roll;
                     tg_hub_imu_ypr(&m.u.imu, &yaw, &pitch, &roll);
-                    gest = hg_detector_update(&det, &cfg, yaw, pitch, roll, m.u.imu.t_us);
+                    last_yaw = yaw;
+                    last_pitch = pitch;
+                    last_t_us = m.u.imu.t_us;
+                    have_imu = 1;
+                    if (paused_by_app) {
+                        /* Keep center smoothly anchored while user navigates a fullscreen G3 Fusion app */
+                        hg_detector_recenter(&det, yaw, pitch, m.u.imu.t_us);
+                        det.anchor_us = (m.u.imu.t_us > HG_WARMUP_US) ? (m.u.imu.t_us - HG_WARMUP_US) : 0;
+                        det.cooldown_until_us = m.u.imu.t_us + 800000ULL;
+                    } else {
+                        gest = hg_detector_update(&det, &cfg, yaw, pitch, roll, m.u.imu.t_us);
+                    }
                 } else if (m.hdr.type == TG_HUB_EVENT) {
                     hub_busy = (m.hdr.status == TG_HUB_E_UNAVAILABLE);
                     tgc_log('W', "head_gestures", "hub event: %s", tg_hub_strerror(m.hdr.status));
@@ -826,6 +908,8 @@ static int run_daemon(pid_t watch_pid) {
                     show_until = now_ms() + 3000;
                     last_draw = 0;
                 }
+                /* Flush any IMU backlog queued while the action ran & re-anchor neutral center */
+                drain_and_recenter_imu(hub_fd, &det, &last_yaw, &last_pitch, &last_t_us, &have_imu, HG_COOLDOWN_US);
             }
         }
 
@@ -910,6 +994,15 @@ static int cmd_stop(void) {
     return 0;
 }
 
+static int cmd_recenter(void) {
+    pid_t pid = read_running_pid();
+    if (pid > 1) {
+        kill(pid, SIGUSR1);
+        return 0;
+    }
+    return 1;
+}
+
 static int cmd_start(const char *self_exe, pid_t watch_pid) {
     if (daemon_running()) return 0;
     pid_t pid = fork();
@@ -945,11 +1038,12 @@ int main(int argc, char **argv) {
 
     if (!strcmp(cmd, "--run")) return run_daemon(watch_pid);
     if (!strcmp(cmd, "stop")) return cmd_stop();
+    if (!strcmp(cmd, "recenter")) return cmd_recenter();
     if (!strcmp(cmd, "start")) return cmd_start(argv[0], watch_pid);
     if (!strcmp(cmd, "toggle")) {
         if (daemon_running()) return cmd_stop();
         return cmd_start(argv[0], watch_pid);
     }
-    fprintf(stderr, "usage: %s [toggle|start|stop|--run] [--watch-pid PID]\n", argv[0]);
+    fprintf(stderr, "usage: %s [toggle|start|stop|recenter|--run] [--watch-pid PID]\n", argv[0]);
     return 2;
 }

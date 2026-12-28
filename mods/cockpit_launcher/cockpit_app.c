@@ -79,6 +79,7 @@ enum {
     ACT_PERS_GEST_LEFT,
     ACT_PERS_GEST_RIGHT,
     ACT_PERS_GEST_ANGLE,
+    ACT_PERS_GEST_INVERT,
     ACT_PERS_BOOT_OPEN,
     ACT_PERS_LAUNCH_STYLE,
     ACT_TIMER_START_LAP,
@@ -126,7 +127,7 @@ static char g_analog_scan[256];
 static char g_analog_conf[256];
 
 static struct {
-    int analog, raven, pcdisplay, cinema, screencast, backpack, head_gestures, network;
+    int analog, raven, pcdisplay, cinema, screencast, backpack, head_gestures, osmo_action, network;
     int themes, background, sounds, osd_fonts;
 } g_has;
 
@@ -158,6 +159,7 @@ static void init_env(void) {
     g_has.screencast    = mod_installed("screencast");
     g_has.backpack      = mod_installed("backpack");
     g_has.head_gestures = mod_installed("head_gestures");
+    g_has.osmo_action   = mod_installed("osmo_action");
     g_has.network       = mod_installed("network");
     g_has.themes        = mod_installed("themes");
     g_has.background    = mod_installed("background");
@@ -313,7 +315,7 @@ typedef struct {
     int theme, shape, wallpaper;
     int sound, boot_sound, volume;
     int osd_font, osd_icons, goggles_font;
-    int gest_mode, gest_left, gest_right, gest_angle;
+    int gest_mode, gest_left, gest_right, gest_angle, gest_invert;
     int boot_open, launch_fullscreen;
     int needs_reload;
 } pers_t;
@@ -359,6 +361,8 @@ static void pers_load(pers_t *p) {
     p->gest_angle = atoi(v);
     if (p->gest_angle < 20) p->gest_angle = 20;
     if (p->gest_angle > 55) p->gest_angle = 55;
+    cl_conf_get(fp, "invert_yaw", v, sizeof v, "0");
+    p->gest_invert = !strcmp(v, "1") || !strcmp(v, "true") || !strcmp(v, "on");
 
     cfg_path(fp, sizeof fp, "cockpit_launcher");
     cl_conf_get(fp, "open_on_boot", v, sizeof v, "1");
@@ -481,6 +485,21 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .icon = TG_ICON_WIFI,
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
         }, (row_meta){ ACT_TOGGLE_MOD, 0, "backpack" });
+    }
+    if (g_has.osmo_action) {
+        char sv[48] = "", mac[24] = "", fp[300];
+        int tn = live_mod_status("osmo_action", sv, sizeof sv);
+        cfg_path(fp, sizeof fp, "osmo_action");
+        cl_conf_get(fp, "camera_mac", mac, sizeof mac, "");
+        add_row((tg_ui_item){
+            .label = "Osmo Action 6 BLE",
+            .detail = mac[0] ? strf("Linked %s · Start/Stop REC over G3 BLE", mac)
+                             : "Connect & control DJI Osmo Action 6 over G3 BLE",
+            .value = (tn >= 0 && sv[0]) ? strf("%s", sv) : (mac[0] ? "Ready" : "Setup"),
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_DEVICES,
+            .dot = tn >= 0 ? tone_dot(tn) : (mac[0] ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY),
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "osmo_action" });
     }
     if (g_has.head_gestures) {
         char sv[48] = "Off";
@@ -617,6 +636,21 @@ static void build_personalize_tab(const pers_t *p) {
         }
     }
 
+    if (g_has.osmo_action) {
+        char sv[48] = "", mac[24] = "", fp[300];
+        int tn = live_mod_status("osmo_action", sv, sizeof sv);
+        cfg_path(fp, sizeof fp, "osmo_action");
+        cl_conf_get(fp, "camera_mac", mac, sizeof mac, "");
+        add_row((tg_ui_item){
+            .label = "Osmo Action 6 BLE",
+            .detail = mac[0] ? strf("Linked %s · Start/Stop REC over G3 BLE", mac)
+                             : "Connect & control DJI Osmo Action 6 over G3 BLE",
+            .value = (tn >= 0 && sv[0]) ? strf("%s", sv) : (mac[0] ? "Ready" : "Setup"),
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_DEVICES,
+            .dot = tn >= 0 ? tone_dot(tn) : (mac[0] ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY),
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "osmo_action" });
+    }
     if (g_has.head_gestures) {
         add_row((tg_ui_item){ .label = "HEAD GESTURES (100 HZ IMU)", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });
         add_row((tg_ui_item){
@@ -646,6 +680,20 @@ static void build_personalize_tab(const pers_t *p) {
             .max = 55,
             .tag = "live",
         }, (row_meta){ ACT_PERS_GEST_ANGLE, 0, NULL });
+        add_row((tg_ui_item){
+            .label = "Invert Left / Right",
+            .detail = "Swap left and right yaw turn directions",
+            .value = p->gest_invert ? "On" : "Off",
+            .kind = TG_ITEM_CHOICE,
+            .tag = "live",
+        }, (row_meta){ ACT_PERS_GEST_INVERT, 0, NULL });
+        add_row((tg_ui_item){
+            .label = "Calibrate Head Center",
+            .detail = "Set your current head pose as neutral 0° center",
+            .value = "Zero now",
+            .kind = TG_ITEM_ACTION,
+            .icon = TG_ICON_SETTINGS,
+        }, (row_meta){ ACT_TOGGLE_MOD, 0, "head_gestures.1" });
     }
 }
 
@@ -1293,6 +1341,10 @@ int main(int argc, char **argv) {
                     r = save_conf_key("head_gestures", "angle_deg", ab);
                     changed = 1;
                 }
+            } else if (m.kind == ACT_PERS_GEST_INVERT) {
+                pers.gest_invert = !pers.gest_invert;
+                r = save_conf_key("head_gestures", "invert_yaw", pers.gest_invert ? "1" : "0");
+                changed = 1;
             } else if (m.kind == ACT_PERS_BOOT_OPEN) {
                 pers.boot_open = !pers.boot_open;
                 r = save_conf_key("cockpit_launcher", "open_on_boot", pers.boot_open ? "1" : "0");

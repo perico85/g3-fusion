@@ -133,12 +133,12 @@ static char g_status_path[300];
 
 static void init_paths(void)
 {
+    const char *mod = getenv("TG_MOD_ID");
     const char *cfg = getenv("TG_CONFIG_FILE");
     const char *rroot = getenv("TG_RUN_ROOT");
     char run_dir[256];
 
-    if (cfg && *cfg) snprintf(g_cfg_path, sizeof g_cfg_path, "%s", cfg);
-    else snprintf(g_cfg_path, sizeof g_cfg_path, "%s/osmo_action.conf", TG_PATH_CONFIG);
+    osmo_resolve_config_path(mod, cfg, TG_PATH_CONFIG, g_cfg_path, sizeof g_cfg_path);
 
     if (rroot && *rroot) snprintf(run_dir, sizeof run_dir, "%s/osmo_action", rroot);
     else snprintf(run_dir, sizeof run_dir, "%s/osmo_action", TG_PATH_RUN);

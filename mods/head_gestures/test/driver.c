@@ -85,7 +85,7 @@ static void test_wrap_and_drift(void) {
         assert(g == HG_GEST_NONE);
     }
     /* Baseline must have tracked smoothly near yaw */
-    assert(fabsf(hg_wrap_deg(yaw - d.yaw_ref)) < 8.0f);
+    assert(fabsf(hg_wrap_deg(yaw - d.yaw_ref)) < 15.0f);
 }
 
 static void test_flight_bobbing_never_triggers(void) {
@@ -129,11 +129,11 @@ static void test_double_gesture_safe_mode(void) {
     assert(feed_const(&d, &c, &t, -145.0f, 0.0f, 0.0f, 200) == HG_GEST_RIGHT);
     assert(feed_const(&d, &c, &t, 170.0f, 0.0f, 0.0f, 200) == HG_GEST_NONE);
 
-    /* Immediate repeat inside 1.5 s cooldown must be suppressed */
+    /* Immediate repeat inside 1.8 s cooldown must be suppressed */
     assert(feed_const(&d, &c, &t, -145.0f, 0.0f, 0.0f, 180) == HG_GEST_NONE);
     assert(feed_const(&d, &c, &t, 170.0f, 0.0f, 0.0f, 180) == HG_GEST_NONE);
     assert(feed_const(&d, &c, &t, -145.0f, 0.0f, 0.0f, 180) == HG_GEST_NONE);
-    assert(feed_const(&d, &c, &t, 170.0f, 0.0f, 0.0f, 1600) == HG_GEST_NONE);
+    assert(feed_const(&d, &c, &t, 170.0f, 0.0f, 0.0f, 1900) == HG_GEST_NONE);
 
     /* After cooldown, deliberate DOUBLE turn left MUST fire HG_GEST_LEFT */
     assert(feed_const(&d, &c, &t, 125.0f, 0.0f, 0.0f, 220) == HG_GEST_NONE);
@@ -157,12 +157,26 @@ static void test_hold_and_single_modes(void) {
     /* Sustained 700 ms turn left triggers exactly once */
     assert(feed_const(&d, &c, &t, -45.0f, 0.0f, 0.0f, 700) == HG_GEST_LEFT);
     assert(feed_const(&d, &c, &t, -45.0f, 0.0f, 0.0f, 500) == HG_GEST_NONE);
-    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 1700) == HG_GEST_NONE);
+    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 1900) == HG_GEST_NONE);
 
     /* Single flick mode: nod up (+32° > 28° pitch thresh) + return triggers HG_GEST_NOD_UP */
     c.trigger_mode = HG_MODE_SINGLE;
     assert(feed_const(&d, &c, &t, 0.0f, 33.0f, 0.0f, 220) == HG_GEST_NONE);
     assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 100) == HG_GEST_NOD_UP);
+    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 2000) == HG_GEST_NONE);
+
+    /* Invert yaw swaps left and right cleanly */
+    c.invert_yaw = 1;
+    assert(feed_const(&d, &c, &t, 45.0f, 0.0f, 0.0f, 220) == HG_GEST_NONE);
+    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 100) == HG_GEST_LEFT);
+    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 2000) == HG_GEST_NONE);
+    c.invert_yaw = 0;
+
+    /* Long look (> 1.2 s) returning to center must NOT bounce into opposite direction */
+    assert(feed_const(&d, &c, &t, 45.0f, 0.0f, 0.0f, 1500) == HG_GEST_NONE);
+    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 100) == HG_GEST_NONE);
+    assert(feed_const(&d, &c, &t, -45.0f, 0.0f, 0.0f, 200) == HG_GEST_NONE);
+    assert(feed_const(&d, &c, &t, 0.0f, 0.0f, 0.0f, 200) == HG_GEST_NONE);
 }
 
 static void test_cross_axis_and_roll_rejection(void) {

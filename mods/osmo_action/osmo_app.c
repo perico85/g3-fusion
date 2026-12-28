@@ -44,9 +44,10 @@ static char g_cfg_path[256];
 
 static void resolve_paths(const char *argv0)
 {
-    const char *cfg = getenv("TG_CONFIG_FILE");
-    if (cfg && *cfg) snprintf(g_cfg_path, sizeof g_cfg_path, "%s", cfg);
-    else tgc_path(g_cfg_path, sizeof g_cfg_path, TG_PATH_CONFIG "/osmo_action.conf");
+    char cfg_dir[256];
+    tgc_path(cfg_dir, sizeof cfg_dir, TG_PATH_CONFIG);
+    osmo_resolve_config_path(getenv("TG_MOD_ID"), getenv("TG_CONFIG_FILE"),
+                             cfg_dir, g_cfg_path, sizeof g_cfg_path);
 
     char exe[320];
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);

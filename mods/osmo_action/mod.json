@@ -3,7 +3,7 @@
   "sdk": "^1.6.0",
   "id": "osmo_action",
   "name": "Osmo Action 6 BLE",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "summary": "Direct Bluetooth LE control of DJI Osmo Action 6 (Action 4 / 5 Pro / 6) from DJI Goggles 3 — scan, pair, Wake-on-BLE, Start/Stop REC, and Head Gestures trigger.",
   "description": "Controls your DJI Osmo Action 6 directly from the DJI Goggles 3 built-in Unisoc Bluetooth 5.0 LE radio using raw Linux AF_BLUETOOTH sockets (HCI + L2CAP ATT CID 4) and the DJI R SDK protocol — zero extra hardware on the drone and zero external BlueZ/D-Bus dependencies. Open 'Osmo Action 6' from the G3 Fusion menu to scan nearby DJI cameras, pair once (confirming on the Action 6 touchscreen), trigger Start/Stop REC, Wake-on-BLE (WKP from public address), or Sleep, and inspect live battery % and microSD free space. Pair it with Head Gestures by setting Turn Left, Turn Right, or Tilt Up to 'Osmo Action 6 REC' to start/stop your action camera completely hands-free before takeoff with live OLED toast feedback.",
   "authors": [

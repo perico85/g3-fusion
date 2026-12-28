@@ -65,10 +65,11 @@ enum hg_gesture {
 #define HG_WARMUP_US         1000000ULL  /* ignore first 1.0 s after start / stream resume */
 #define HG_GAP_RESET_US       500000ULL  /* stream gap > 0.5 s re-anchors neutral baseline */
 #define HG_MIN_EXCURSION_US    60000ULL  /* reject sub-60 ms spikes / glitches */
-#define HG_FLICK_MAX_US       850000ULL  /* max duration of a single flick / 1st tap of double */
+#define HG_FLICK_MAX_US      1200000ULL  /* max duration of a single flick / 1st tap of double */
+#define HG_LONG_SETTLE_US     600000ULL  /* settle guard after returning from a long look */
 #define HG_DOUBLE_WINDOW_US  1500000ULL  /* max time from 1st excursion end to 2nd entry */
 #define HG_HOLD_US            600000ULL  /* sustained hold duration in Hold mode */
-#define HG_COOLDOWN_US       1500000ULL  /* refractory period after any trigger */
+#define HG_COOLDOWN_US       1800000ULL  /* refractory period after any trigger */
 
 /* Geometry / rejection constants */
 #define HG_HYSTERESIS_RATIO    0.45f     /* return-to-center ratio of active threshold */
@@ -77,7 +78,7 @@ enum hg_gesture {
 #define HG_PITCH_MAX_DEG      42.0f
 #define HG_AXIS_RATIO          1.35f     /* dominant axis must exceed secondary by 1.35x */
 #define HG_ROLL_REJECT_DEG    45.0f      /* ignore gestures while head is rolled > 45° */
-#define HG_BASELINE_TAU_S      3.0f      /* adaptive neutral center time constant (seconds) */
+#define HG_BASELINE_TAU_S      6.0f      /* adaptive neutral center time constant (seconds) */
 
 /* RAM IPC paths shared by head_gestures.so (preload) and head_gestures_daemon */
 #define HG_CMD_SOCK_NAME   "tg-head-gestures-cmd.sock"
@@ -90,6 +91,7 @@ typedef struct hg_config {
     int nod_action;
     int trigger_mode;
     int angle_deg;
+    int invert_yaw;
     int hud_seconds;
     int hud_position;
     int beep_feedback;
@@ -102,6 +104,7 @@ static inline void hg_config_defaults(hg_config *c) {
     c->nod_action = HG_ACT_OFF;
     c->trigger_mode = HG_MODE_DOUBLE;
     c->angle_deg = HG_ANGLE_DEFAULT;
+    c->invert_yaw = 0;
     c->hud_seconds = HG_HUD_SEC_DEFAULT;
     c->hud_position = HG_POS_TOP_CENTER;
     c->beep_feedback = 1;
@@ -205,6 +208,7 @@ static inline void hg_config_parse(const char *text, hg_config *c) {
                 else if (!strcmp(k, "nod_action")) c->nod_action = hg_parse_action(v);
                 else if (!strcmp(k, "trigger_mode")) c->trigger_mode = hg_parse_mode(v);
                 else if (!strcmp(k, "angle_deg")) c->angle_deg = hg_clamp_int(atoi(v), HG_ANGLE_MIN, HG_ANGLE_MAX);
+                else if (!strcmp(k, "invert_yaw")) c->invert_yaw = hg_parse_bool(v, 0);
                 else if (!strcmp(k, "hud_seconds")) c->hud_seconds = hg_clamp_int(atoi(v), HG_HUD_SEC_MIN, HG_HUD_SEC_MAX);
                 else if (!strcmp(k, "hud_position")) c->hud_position = hg_parse_pos(v);
                 else if (!strcmp(k, "beep_feedback")) c->beep_feedback = hg_parse_bool(v, 1);
@@ -325,8 +329,6 @@ static inline int hg_detector_update(hg_detector *d, const hg_config *cfg,
 
     float dy = hg_wrap_deg(yaw_deg - d->yaw_ref);
     float dp = pitch_deg - d->pitch_ref;
-    d->rel_yaw = dy;
-    d->rel_pitch = dp;
 
     /* Expire stale double-gesture window */
     if (d->pending_dir != HG_GEST_NONE && t_us > d->pending_until_us) {
@@ -344,10 +346,12 @@ static inline int hg_detector_update(hg_detector *d, const hg_config *cfg,
             d->pitch_ref = d->pitch_ref + alpha * dp;
             dy = hg_wrap_deg(yaw_deg - d->yaw_ref);
             dp = pitch_deg - d->pitch_ref;
-            d->rel_yaw = dy;
-            d->rel_pitch = dp;
         }
     }
+
+    float eff_dy = cfg->invert_yaw ? -dy : dy;
+    d->rel_yaw = eff_dy;
+    d->rel_pitch = dp;
 
     /* Warmup guard after start or stream resume */
     if (t_us - d->anchor_us < HG_WARMUP_US) {
@@ -363,7 +367,7 @@ static inline int hg_detector_update(hg_detector *d, const hg_config *cfg,
         int dir = d->active_dir;
         uint64_t held_us = t_us - d->active_since_us;
 
-        if (hg_still_in_dir(dir, dy, dp, yaw_th, pitch_th)) {
+        if (hg_still_in_dir(dir, eff_dy, dp, yaw_th, pitch_th)) {
             /* Hold mode: fires once excursion has been held >= HG_HOLD_US */
             if (!in_cooldown && !d->fired_in_excursion &&
                 cfg->trigger_mode == HG_MODE_HOLD && held_us >= HG_HOLD_US) {
@@ -403,16 +407,22 @@ static inline int hg_detector_update(hg_detector *d, const hg_config *cfg,
                 d->pending_dir = dir;
                 d->pending_until_us = t_us + HG_DOUBLE_WINDOW_US;
             }
-        } else if (cfg->trigger_mode == HG_MODE_DOUBLE && d->pending_dir == dir) {
-            /* Held too long or too short: cancel pending sequence */
-            d->pending_dir = HG_GEST_NONE;
-            d->pending_until_us = 0;
+        } else {
+            if (held_us > HG_FLICK_MAX_US) {
+                /* Returning from a long look: short settle guard prevents bounce into opposite gesture */
+                d->cooldown_until_us = t_us + HG_LONG_SETTLE_US;
+            }
+            if (cfg->trigger_mode == HG_MODE_DOUBLE && d->pending_dir == dir) {
+                /* Held too long or too short: cancel pending sequence */
+                d->pending_dir = HG_GEST_NONE;
+                d->pending_until_us = 0;
+            }
         }
         return HG_GEST_NONE;
     }
 
     /* Neutral zone: check if entering a new excursion */
-    int enter = hg_classify_enter(dy, dp, roll_deg, yaw_th, pitch_th);
+    int enter = hg_classify_enter(eff_dy, dp, roll_deg, yaw_th, pitch_th);
     if (enter != HG_GEST_NONE) {
         /* If a pending double gesture was in a different direction, discard it */
         if (d->pending_dir != HG_GEST_NONE && d->pending_dir != enter) {

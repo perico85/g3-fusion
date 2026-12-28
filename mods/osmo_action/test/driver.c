@@ -99,6 +99,17 @@ static void test_config_and_parsing(void)
     assert(r.ok == 0 && strcmp(r.err_code, "not_paired") == 0);
     osmo_format_toast(&r, &t);
     assert(strcmp(t.title, "ACTION 6 PAIR FIRST") == 0 && t.tone == 2);
+
+    /* Cross-mod TG_CONFIG_FILE isolation (e.g. invoked from head_gestures_daemon) */
+    char resolved[256];
+    osmo_resolve_config_path("head_gestures", "/data/tinkerglass/config/head_gestures.conf",
+                             "/data/tinkerglass/config", resolved, sizeof resolved);
+    assert(strcmp(resolved, "/data/tinkerglass/config/osmo_action.conf") == 0);
+    osmo_resolve_config_path("osmo_action", "/tmp/custom/osmo_action.conf",
+                             "/data/tinkerglass/config", resolved, sizeof resolved);
+    assert(strcmp(resolved, "/tmp/custom/osmo_action.conf") == 0);
+    osmo_resolve_config_path(NULL, NULL, "/data/tinkerglass/config", resolved, sizeof resolved);
+    assert(strcmp(resolved, "/data/tinkerglass/config/osmo_action.conf") == 0);
 }
 
 int main(void)
