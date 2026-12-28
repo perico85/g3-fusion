@@ -27,6 +27,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
@@ -57,7 +58,12 @@
 #define HCI_COMMAND_PKT 0x01
 #define HCI_EVENT_PKT   0x04
 #define EVT_LE_META     0x3E
+#define EVT_LE_CONN_CMP 0x01
 #define EVT_LE_ADV_RPT  0x02
+#define EVT_LE_ENH_CONN 0x0A
+
+#define OGF_LINK_CTL    0x01
+#define OCF_DISCONNECT  0x0006
 
 #define OGF_LE_CTL      0x08
 #define OCF_LE_SET_ADV_PARAMS 0x0006
@@ -65,6 +71,8 @@
 #define OCF_LE_SET_ADV_ENABLE 0x000A
 #define OCF_LE_SET_SCAN_PARAM 0x000B
 #define OCF_LE_SET_SCAN_EN    0x000C
+#define OCF_LE_CREATE_CONN    0x000D
+#define OCF_LE_CREATE_CANCEL  0x000E
 
 #define HCIDEVUP      _IOW('H', 201, int)
 #define HCIGETDEVINFO _IOR('H', 211, int)
@@ -163,6 +171,23 @@ static int64_t now_ms(void)
 #define TG_BT_SYS_HCI0    "/sys/class/bluetooth/hci0"
 #define TG_BT_ATTACH_PID  "/tmp/tg-osmo-hciattach.pid"
 #define TG_BT_ATTACH_LOG  "/tmp/tg-osmo-hciattach.log"
+#define TG_BT_HCI_LOCK    "/tmp/tg-osmo-hci.lock"
+
+static void run_btmgmt_le_on(void)
+{
+    pid_t pid = fork();
+    if (pid < 0) return;
+    if (pid == 0) {
+        int nul = open("/dev/null", O_RDWR);
+        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+        for (int fd = 3; fd < 256; fd++) close(fd);
+        execl("/system/xbin/btmgmt", "btmgmt", "le", "on", (char *)NULL);
+        execl("/system/bin/btmgmt", "btmgmt", "le", "on", (char *)NULL);
+        execlp("btmgmt", "btmgmt", "le", "on", (char *)NULL);
+        _exit(127);
+    }
+    waitpid(pid, NULL, 0);
+}
 
 static int wait_for_path(const char *path, int max_ms)
 {
@@ -302,6 +327,7 @@ static int hci_check_and_up(int dev_id, int auto_up, uint8_t local_mac_be[6], in
         for (int i = 0; i < 6; i++) local_mac_be[i] = di.bdaddr.b[5 - i];
     }
     close(fd);
+    if (auto_up && (di.flags & HCI_FLAG_UP)) run_btmgmt_le_on();
     return 0;
 }
 
@@ -492,6 +518,8 @@ static int do_wake_adv(int dev_id, int auto_up, const char *mac_str, int dur_ms)
 
 typedef struct {
     int      fd;
+    int      hci_fd;
+    uint16_t hci_handle;
     uint16_t mtu;
     uint16_t h_fff4;
     uint16_t h_fff4_cccd;
@@ -503,10 +531,127 @@ typedef struct {
     uint16_t rx_len;
 } att_ctx_t;
 
+static void att_close(att_ctx_t *c)
+{
+    if (c->fd >= 0) { close(c->fd); c->fd = -1; }
+    if (c->hci_fd >= 0) {
+        if (c->hci_handle) {
+            uint8_t disc[3] = {
+                (uint8_t)(c->hci_handle & 0xFFu),
+                (uint8_t)((c->hci_handle >> 8) & 0x0Fu),
+                0x13u /* Remote User Terminated Connection */
+            };
+            (void)hci_send_cmd(c->hci_fd, OGF_LINK_CTL, OCF_DISCONNECT, disc, sizeof disc);
+            usleep(120000);
+            c->hci_handle = 0;
+        }
+        close(c->hci_fd);
+        c->hci_fd = -1;
+    }
+}
+
+/* Pre-establish the LE ACL link using legacy HCI LE Create Connection (0x08|0x000D).
+ * On DJI Goggles 3 (Linux 5.4 + Unisoc Marlin3Lite), Linux's l2cap_chan_connect() sends
+ * BT 5.0 Extended Scan (0x08|0x0041) which Marlin3Lite rejects with 0x0C Command Disallowed;
+ * once the ACL handle exists via 0x08|0x000D, L2CAP ATT attaches to it immediately! */
+static int hci_le_create_conn(int dev_id, int auto_up, const uint8_t dst_le[6],
+                              uint8_t peer_type, int timeout_ms,
+                              int *out_hfd, uint16_t *out_handle)
+{
+    *out_hfd = -1;
+    *out_handle = 0;
+    int hfd = hci_open(dev_id, auto_up, NULL);
+    if (hfd < 0) return -1;
+
+    struct hci_filter flt;
+    memset(&flt, 0, sizeof flt);
+    flt.type_mask = 1u << HCI_EVENT_PKT;
+    flt.event_mask[0] = 0xFFFFFFFFu;
+    flt.event_mask[1] = 0xFFFFFFFFu;
+    setsockopt(hfd, SOL_HCI, HCI_FILTER, &flt, sizeof flt);
+
+    /* Ensure any stale LE scan is stopped cleanly before initiating connection */
+    const uint8_t scan_off[2] = { 0x00, 0x00 };
+    (void)hci_send_cmd(hfd, OGF_LE_CTL, OCF_LE_SET_SCAN_EN, scan_off, sizeof scan_off);
+    usleep(40000);
+
+    uint8_t params[25] = {
+        0x60, 0x00,       /* scan interval 60 ms */
+        0x30, 0x00,       /* scan window 30 ms */
+        0x00,             /* direct peer (no whitelist) */
+        peer_type,        /* 0x00 = Public, 0x01 = Random */
+        dst_le[0], dst_le[1], dst_le[2], dst_le[3], dst_le[4], dst_le[5],
+        0x00,             /* own addr = Public */
+        0x0F, 0x00,       /* min conn interval 18.75 ms */
+        0x18, 0x00,       /* max conn interval 30 ms */
+        0x00, 0x00,       /* latency 0 */
+        0xC8, 0x00,       /* supervision timeout 2000 ms */
+        0x01, 0x00,
+        0x01, 0x00
+    };
+    if (hci_send_cmd(hfd, OGF_LE_CTL, OCF_LE_CREATE_CONN, params, sizeof params) < 0) {
+        close(hfd);
+        return -1;
+    }
+
+    int64_t end = now_ms() + timeout_ms;
+    while (now_ms() < end) {
+        int rem = (int)(end - now_ms());
+        struct pollfd p = { .fd = hfd, .events = POLLIN };
+        if (poll(&p, 1, rem > 200 ? 200 : (rem > 0 ? rem : 1)) <= 0) continue;
+        uint8_t buf[256];
+        ssize_t r = read(hfd, buf, sizeof buf);
+        if (r < 7 || buf[0] != HCI_EVENT_PKT) continue;
+        if (buf[1] == EVT_LE_META && (buf[3] == EVT_LE_CONN_CMP || buf[3] == EVT_LE_ENH_CONN)) {
+            if (buf[4] == 0x00) {
+                *out_handle = (uint16_t)((buf[5] | ((uint16_t)buf[6] << 8)) & 0x0FFFu);
+                *out_hfd = hfd;
+                usleep(120000);
+                return 0;
+            }
+            close(hfd);
+            return -1;
+        }
+    }
+    (void)hci_send_cmd(hfd, OGF_LE_CTL, OCF_LE_CREATE_CANCEL, NULL, 0);
+    usleep(50000);
+    close(hfd);
+    return -1;
+}
+
+static int l2cap_open_att(const bdaddr_t *dst_le, uint8_t bdaddr_type)
+{
+    int fd = socket(AF_BLUETOOTH, SOCK_SEQPACKET | SOCK_CLOEXEC, BTPROTO_L2CAP);
+    if (fd < 0) return -1;
+
+    struct sockaddr_l2 loc;
+    memset(&loc, 0, sizeof loc);
+    loc.l2_family = AF_BLUETOOTH;
+    loc.l2_cid = ATT_CID;
+    loc.l2_bdaddr_type = BDADDR_LE_PUBLIC;
+    if (bind(fd, (struct sockaddr *)&loc, sizeof loc) < 0) { close(fd); return -1; }
+
+    struct bt_security sec = { .level = BT_SECURITY_LOW, .key_size = 0 };
+    setsockopt(fd, SOL_BLUETOOTH, BT_SECURITY, &sec, sizeof sec);
+
+    struct sockaddr_l2 rem;
+    memset(&rem, 0, sizeof rem);
+    rem.l2_family = AF_BLUETOOTH;
+    rem.l2_cid = ATT_CID;
+    rem.l2_bdaddr = *dst_le;
+    rem.l2_bdaddr_type = bdaddr_type;
+    if (connect(fd, (struct sockaddr *)&rem, sizeof rem) < 0) {
+        close(fd);
+        return -1;
+    }
+    return fd;
+}
+
 static int att_connect(att_ctx_t *c, int dev_id, int auto_up, const char *mac_str)
 {
     memset(c, 0, sizeof *c);
     c->fd = -1;
+    c->hci_fd = -1;
     c->mtu = 23;
     c->seq = 1;
     bdaddr_t dst_le;
@@ -517,34 +662,36 @@ static int att_connect(att_ctx_t *c, int dev_id, int auto_up, const char *mac_st
         return -3; /* no_hci0 */
     c->dev_id = osmo_device_id_from_mac(c->local_mac_be);
 
-    int fd = socket(AF_BLUETOOTH, SOCK_SEQPACKET | SOCK_CLOEXEC, BTPROTO_L2CAP);
-    if (fd < 0) return -3;
-
-    struct sockaddr_l2 loc;
-    memset(&loc, 0, sizeof loc);
-    loc.l2_family = AF_BLUETOOTH;
-    loc.l2_cid = ATT_CID;
-    loc.l2_bdaddr_type = BDADDR_LE_PUBLIC;
-    if (bind(fd, (struct sockaddr *)&loc, sizeof loc) < 0) { close(fd); return -3; }
-
-    struct bt_security sec = { .level = BT_SECURITY_LOW, .key_size = 0 };
-    setsockopt(fd, SOL_BLUETOOTH, BT_SECURITY, &sec, sizeof sec);
-
-    struct sockaddr_l2 rem;
-    memset(&rem, 0, sizeof rem);
-    rem.l2_family = AF_BLUETOOTH;
-    rem.l2_cid = ATT_CID;
-    rem.l2_bdaddr = dst_le;
-    rem.l2_bdaddr_type = BDADDR_LE_PUBLIC;
-    if (connect(fd, (struct sockaddr *)&rem, sizeof rem) < 0) {
-        rem.l2_bdaddr_type = BDADDR_LE_RANDOM;
-        if (connect(fd, (struct sockaddr *)&rem, sizeof rem) < 0) {
-            close(fd);
-            return -1;
+    /* Try PUBLIC address first (Osmo Action 4/5 Pro/6), then RANDOM with a fresh socket */
+    const uint8_t types[2][2] = {
+        { 0x00u, BDADDR_LE_PUBLIC },
+        { 0x01u, BDADDR_LE_RANDOM },
+    };
+    for (int t = 0; t < 2; t++) {
+        int hfd = -1;
+        uint16_t handle = 0;
+        if (hci_le_create_conn(dev_id, 0, dst_le.b, types[t][0], 4000, &hfd, &handle) == 0) {
+            int lfd = l2cap_open_att(&dst_le, types[t][1]);
+            if (lfd >= 0) {
+                c->hci_fd = hfd;
+                c->hci_handle = handle;
+                c->fd = lfd;
+                return 0;
+            }
+            /* Cleanly drop the ACL link if L2CAP attach failed */
+            c->hci_fd = hfd;
+            c->hci_handle = handle;
+            att_close(c);
+        } else {
+            /* Fallback: try direct kernel L2CAP connect (e.g. non-Marlin desktop adapter) */
+            int lfd = l2cap_open_att(&dst_le, types[t][1]);
+            if (lfd >= 0) {
+                c->fd = lfd;
+                return 0;
+            }
         }
     }
-    c->fd = fd;
-    return 0;
+    return -1;
 }
 
 static int att_xfer(att_ctx_t *c, const uint8_t *req, size_t rlen, uint8_t *rsp, size_t rcap, int timeout_ms)
@@ -654,6 +801,16 @@ static bool att_next_rsdk(att_ctx_t *c, osmo_frame_t *out, uint8_t snap[512], in
     const int64_t end = now_ms() + timeout_ms;
     while (now_ms() < end) {
         while (c->rx_len > 0) {
+            /* Skip interleaved 0x55 DUML frames cleanly on 0xFFF4 (just like triklet RsdkTransport) */
+            if (c->rx_buf[0] == OSMO_DUML_MAGIC && c->rx_len >= 3) {
+                uint16_t dlen = (uint16_t)(osmo_rd16(c->rx_buf + 1) & 0x03FFu);
+                if (dlen >= 3 && dlen <= c->rx_len) {
+                    memmove(c->rx_buf, c->rx_buf + dlen, c->rx_len - dlen);
+                    c->rx_len = (uint16_t)(c->rx_len - dlen);
+                    continue;
+                }
+                if (dlen >= 3 && dlen < sizeof c->rx_buf) break; /* wait for rest of DUML frame */
+            }
             if (c->rx_buf[0] != OSMO_RSDK_MAGIC) {
                 memmove(c->rx_buf, c->rx_buf + 1, --c->rx_len);
                 continue;
@@ -700,7 +857,7 @@ static int rsdk_handshake(att_ctx_t *c, bool pair_mode)
                            0x2198u, c->seq++, frame, sizeof frame, &flen);
     if (att_send_rsdk(c, frame, flen) < 0) return -1;
 
-    int wait_ms = pair_mode ? 20000 : 3500;
+    int wait_ms = pair_mode ? 25000 : 3500;
     int64_t end = now_ms() + wait_ms;
     osmo_frame_t f;
     while (now_ms() < end) {
@@ -748,6 +905,10 @@ int main(int argc, char **argv)
         printf("ERR usage Missing command (probe|scan|pair|start|stop|toggle|status|wake|sleep)\n");
         return 2;
     }
+
+    /* Serialize concurrent CLI invocations cleanly on hci0 */
+    int hlock = open(TG_BT_HCI_LOCK, O_RDWR | O_CREAT | O_CLOEXEC, 0666);
+    if (hlock >= 0) (void)flock(hlock, LOCK_EX);
 
     const char *cmd = argv[1];
     const int dev_id = 0;
@@ -797,14 +958,14 @@ int main(int argc, char **argv)
     if (cr < 0)   { printf("ERR connect_failed Could not connect to %s\n", mac); return 1; }
 
     if (att_discover_fff0(&ctx) < 0) {
-        close(ctx.fd);
+        att_close(&ctx);
         printf("ERR gatt_failed Service 0xFFF0 not found\n");
         return 1;
     }
 
     int hr = rsdk_handshake(&ctx, pair_mode);
     if (hr < 0) {
-        close(ctx.fd);
+        att_close(&ctx);
         printf("ERR %s %s\n", hr == -2 ? "rejected" : "pair_timeout",
                hr == -2 ? "Rejected on camera screen" : "Handshake timed out");
         return 1;
@@ -823,7 +984,7 @@ int main(int argc, char **argv)
         char det[64];
         snprintf(det, sizeof det, "Paired %s", cfg.camera_mac);
         publish_home_status("green", "Paired", det, "Ready");
-        close(ctx.fd);
+        att_close(&ctx);
         printf("OK rec=%d bat=%d sd=%u rec_s=%u msg=Paired %s\n",
                have_st ? (st.status == OSMO_STATE_RECORDING ? 1 : 0) : -1,
                have_st ? (int)st.battery_pct : -1,
@@ -843,7 +1004,7 @@ int main(int argc, char **argv)
                                 rec == 1 ? "Recording" : "Ready",
                                 det, rec == 1 ? "REC" : "Ready");
         }
-        close(ctx.fd);
+        att_close(&ctx);
         printf("OK rec=%d bat=%d sd=%u rec_s=%u\n",
                rec, have_st ? (int)st.battery_pct : -1,
                have_st ? (unsigned)st.free_sd_mb : 0u,
@@ -859,7 +1020,7 @@ int main(int argc, char **argv)
         att_send_rsdk(&ctx, frame, flen);
         usleep(250000);
         publish_home_status("grey", "Asleep", "Wake via WKP or Start REC", "Sleep");
-        close(ctx.fd);
+        att_close(&ctx);
         printf("OK rec=0 bat=%d sd=%u msg=Camera sleeping\n",
                have_st ? (int)st.battery_pct : -1,
                have_st ? (unsigned)st.free_sd_mb : 0u);
@@ -881,7 +1042,7 @@ int main(int argc, char **argv)
         st = st2;
         have_st = true;
     }
-    close(ctx.fd);
+    att_close(&ctx);
 
     int final_rec = have_st
         ? ((st.status == OSMO_STATE_RECORDING || st.status == OSMO_STATE_PREREC) ? 1 : 0)
