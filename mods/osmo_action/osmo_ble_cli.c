@@ -857,12 +857,18 @@ static int rsdk_handshake(att_ctx_t *c, bool pair_mode)
 {
     uint8_t frame[128], snap[512];
     uint16_t flen = 0;
+    /* Always send verify_mode = 0 (OSMO_VERIFY_RECONNECT), matching DJI's
+     * connect_cmd_frame.txt and YLabs-FPV/ShutterBridge:
+     * - On Osmo Action 6, verify_mode=0 approves immediately (~200 ms) with NO
+     *   touchscreen prompt required (whereas verify_mode=1 hangs indefinitely).
+     * - On Action 4 / 5 Pro that require first-time PIN confirmation, verify_mode=0
+     *   still triggers the on-screen prompt and sends verify_mode=2 once accepted. */
     osmo_build_connect_req(c->dev_id, c->local_mac_be,
-                           pair_mode ? OSMO_VERIFY_PAIR : OSMO_VERIFY_RECONNECT,
+                           OSMO_VERIFY_RECONNECT,
                            0x2198u, c->seq++, frame, sizeof frame, &flen);
     if (att_send_rsdk(c, frame, flen) < 0) return -1;
 
-    int wait_ms = pair_mode ? 25000 : 3500;
+    int wait_ms = pair_mode ? 20000 : 3500;
     int64_t end = now_ms() + wait_ms;
     osmo_frame_t f;
     while (now_ms() < end) {
@@ -1009,8 +1015,13 @@ int main(int argc, char **argv)
             osmo_cfg_save_file(g_cfg_path, &cfg);
         }
         char det[64];
-        snprintf(det, sizeof det, "Paired %s", cfg.camera_mac);
-        publish_home_status("green", "Paired", det, "Ready");
+        if (have_st) {
+            snprintf(det, sizeof det, "Bat %u%% · %.1f GB free",
+                     (unsigned)st.battery_pct, (double)st.free_sd_mb / 1024.0);
+        } else {
+            snprintf(det, sizeof det, "Paired %s", cfg.camera_mac);
+        }
+        publish_home_status("green", "Ready", det, "Ready");
         att_close(&ctx);
         printf("OK rec=%d bat=%d sd=%u rec_s=%u msg=Paired %s\n",
                have_st ? (st.status == OSMO_STATE_RECORDING ? 1 : 0) : -1,

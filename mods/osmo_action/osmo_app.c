@@ -218,12 +218,12 @@ int main(int argc, char **argv)
                 .kind = TG_ITEM_ACTION, .icon = TG_ICON_SIGNAL,
             };
             if (nfound > 0) {
-                items[n++] = (tg_ui_item){ .label = "DETECTED CAMERAS (OK TO PAIR)", .kind = TG_ITEM_HEADER };
+                items[n++] = (tg_ui_item){ .label = "DETECTED CAMERAS (OK TO CONNECT)", .kind = TG_ITEM_HEADER };
                 for (int i = 0; i < nfound && n < 26; i++) {
                     items[n++] = (tg_ui_item){
                         .label = strf("%s (%s)", found[i].model_name, found[i].adv_name),
-                        .detail = strf("MAC %s · Signal %d dBm · OK to pair", found[i].mac, found[i].rssi),
-                        .value = !strcmp(found[i].mac, cfg.camera_mac) ? "Paired" : "Pair",
+                        .detail = strf("MAC %s · Signal %d dBm · Instant BLE connect", found[i].mac, found[i].rssi),
+                        .value = !strcmp(found[i].mac, cfg.camera_mac) ? "Linked" : "Connect",
                         .kind = TG_ITEM_ACTION, .icon = TG_ICON_DEVICES,
                     };
                 }
@@ -365,8 +365,8 @@ int main(int argc, char **argv)
                 }
             } else if (nfound > 0 && sel >= 3 && sel < 3 + nfound) {
                 int idx = sel - 3;
-                show_busy_banner(ui, tab, "Pairing...",
-                                 strf("Connecting to %s — tap ACCEPT on Action 6!", found[idx].mac));
+                show_busy_banner(ui, tab, "Connecting...",
+                                 strf("Linking %s over BLE (instant, no PIN on Action 6)...", found[idx].mac));
                 run_cli(out, sizeof out, "pair", found[idx].mac);
                 osmo_cli_res_t r;
                 osmo_parse_cli_output(out, &r);
