@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { LocalPlan, MarketplaceChange, MarketplacePlan } from "#core/mod/plan.ts";
+  import { compareModNames } from "#web/mod-catalog.ts";
   import { changeAction, platformAction, reviewWarnings } from "#web/mod-review.ts";
   import Icon from "./Icon.svelte";
 
@@ -19,8 +20,10 @@
     keep: "Keep", add: "Add", update: "Update", "replace-source": "Change source", migrate: "Migrate",
     remove: "Remove", downgrade: "Downgrade", "add-local": "Add local", "replace-with-local": "Use local",
   };
-  const changed = $derived(prepared.changes.filter((change) => changeAction(change) !== "keep"));
-  const kept = $derived(prepared.changes.filter((change) => changeAction(change) === "keep"));
+  const byName = (a: { id: string }, b: { id: string }) =>
+    compareModNames(names.get(a.id) ?? a.id, names.get(b.id) ?? b.id) || a.id.localeCompare(b.id);
+  const changed = $derived(prepared.changes.filter((change) => changeAction(change) !== "keep").sort(byName));
+  const kept = $derived(prepared.changes.filter((change) => changeAction(change) === "keep").sort(byName));
   const unchangedSummary = $derived.by(() => {
     const parts: string[] = [];
     if (platform === "keep") parts.push("G3 Fusion");

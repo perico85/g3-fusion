@@ -138,12 +138,51 @@ static void test_media_scanner(void) {
     rmdir(sub); rmdir(dir);
 }
 
+static void test_label_sorting(void) {
+    const char *labels[] = {
+        "Wi-Fi Network",
+        "Remote Display",
+        "Analog FPV · G3 Fusion",
+        "Screen Cast",
+        "osmo action 6 ble",
+        "Cinema Player (microSD)",
+        "Head Gestures (100 Hz IMU)",
+        "ELRS Backpack (Boxer / Nomad)",
+        "Raven Analog · QuadFusion",
+    };
+    const int n = (int)(sizeof labels / sizeof labels[0]);
+    for (int i = 1; i < n; i++) {
+        const char *cur = labels[i];
+        int j = i;
+        while (j > 0 && cl_str_cmp_ci(labels[j - 1], cur) > 0) {
+            labels[j] = labels[j - 1];
+            j--;
+        }
+        labels[j] = cur;
+    }
+    const char *expected[] = {
+        "Analog FPV · G3 Fusion",
+        "Cinema Player (microSD)",
+        "ELRS Backpack (Boxer / Nomad)",
+        "Head Gestures (100 Hz IMU)",
+        "osmo action 6 ble",
+        "Raven Analog · QuadFusion",
+        "Remote Display",
+        "Screen Cast",
+        "Wi-Fi Network",
+    };
+    for (int i = 0; i < n; i++) assert(!strcmp(labels[i], expected[i]));
+    assert(cl_str_cmp_ci("alpha", "Alpha") > 0);
+    assert(cl_str_cmp_ci(NULL, "a") < 0);
+}
+
 int main(void) {
     test_conf_atomic_rw();
     test_lap_timer();
     test_checklist();
     test_scan_parser();
     test_media_scanner();
+    test_label_sorting();
     puts("cockpit_launcher driver OK");
     return 0;
 }

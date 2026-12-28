@@ -27,8 +27,11 @@ list.action(act<ModSourceOpts & ProxyOpts & { all?: boolean; sort?: "downloads" 
       ({ mod, trust: await proxiedTrust(proxyUrl, mod) })));
     const mods = verified.filter(({ trust }) => (opts.allowUntrusted || isTrusted(trust)) && matchesTrust(trust, trustFilter))
       .map(({ mod, trust }) => ({ ...mod, trust }));
-    if (sort) mods.sort((a, b) => compareModCounts(a[sort], b[sort]) ||
-      a.name.localeCompare(b.name) || a.source.url.localeCompare(b.source.url));
+    mods.sort((a, b) =>
+      (sort ? compareModCounts(a[sort], b[sort]) : 0) ||
+      a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) ||
+      a.name.localeCompare(b.name) ||
+      a.source.url.localeCompare(b.source.url));
     const lines = mods.map((mod) =>
       `${mod.id} ${mod.version} ${mod.source.url} ${mod.tag} sha256:${mod.sha256} downloads=${mod.downloads} stars=${mod.stars ?? "unknown"} trust=${(["org", "maintainer", "provenance"] as const).filter((role) => mod.trust[role]).join(",") || "none"}${mod.yanked !== undefined ? ` (yanked${mod.yanked ? `: ${mod.yanked}` : ""})` : ""}`);
     out(lines.join("\n") || "no mods available", { ok: true, mods });

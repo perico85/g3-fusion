@@ -185,6 +185,11 @@ export function replacedOwner(mod: Listed, installed: readonly InstalledMod[]): 
   catch { return other.release.identity.source; }
 }
 
+/** Case-insensitive alphabetical comparator for displayed mod names/labels. */
+export function compareModNames(a: string, b: string, locale?: string): number {
+  return a.localeCompare(b, locale, { sensitivity: "base" }) || a.localeCompare(b, locale);
+}
+
 /** The values a filter allows; null when it allows everything ("all", or nothing checked). */
 const allowed = <T extends string>(value: OneOrMany<T>): readonly T[] | null =>
   typeof value === "string" ? value === "all" ? null : [value as T] : value.length ? value : null;
@@ -239,11 +244,11 @@ export function filterMods(
       if (!aAuthor && bAuthor) return 1;
       if (aAuthor && !bAuthor) return -1;
       if (aAuthor && bAuthor) {
-        const order = aAuthor.localeCompare(bAuthor);
+        const order = compareModNames(aAuthor, bAuthor);
         if (order) return order;
       }
     }
-    return (manifestFor(a)?.name ?? a.mod.id).localeCompare(manifestFor(b)?.name ?? b.mod.id)
+    return compareModNames(manifestFor(a)?.name ?? a.mod.id, manifestFor(b)?.name ?? b.mod.id)
       || a.mod.id.localeCompare(b.mod.id)
       || a.kind.localeCompare(b.kind)
       || (a.kind === "remote" && b.kind === "remote" ? a.mod.source.url.localeCompare(b.mod.source.url) : 0);

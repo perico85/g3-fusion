@@ -31,6 +31,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <time.h>
@@ -390,6 +391,23 @@ static void add_row(tg_ui_item it, row_meta m) {
     g_nrows++;
 }
 
+static void sort_rows(int start, int end) {
+    if (start < 0) start = 0;
+    if (end > g_nrows) end = g_nrows;
+    for (int i = start + 1; i < end; i++) {
+        tg_ui_item it = g_items[i];
+        row_meta mt = g_meta[i];
+        int j = i;
+        while (j > start && cl_str_cmp_ci(g_items[j - 1].label, it.label) > 0) {
+            g_items[j] = g_items[j - 1];
+            g_meta[j] = g_meta[j - 1];
+            j--;
+        }
+        g_items[j] = it;
+        g_meta[j] = mt;
+    }
+}
+
 static int live_mod_status(const char *mod_id, char *val, size_t vcap) {
     char p[300], buf[TG_HOME_STATUS_MAX];
     snprintf(p, sizeof p, "%s/%s/%s", g_run_root, mod_id, TG_HOME_STATUS);
@@ -422,37 +440,21 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
         .keys = "OK  launch",
     }, (row_meta){ ACT_EXIT_DJI, 0, NULL });
 
-    if (g_has.analog || g_has.raven) {
-        const char *ch_txt = hw->analog_mhz ? strf("%s · %d MHz", hw->analog_ch, hw->analog_mhz) : "5.8 GHz 4-Ant";
+    add_row((tg_ui_item){ .label = "COCKPIT APPS & LINKS", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });
+
+    int mod_start = g_nrows;
+    const char *ch_txt = hw->analog_mhz ? strf("%s · %d MHz", hw->analog_ch, hw->analog_mhz) : "5.8 GHz 4-Ant";
+
+    if (g_has.analog) {
         add_row((tg_ui_item){
-            .label = g_has.analog ? "Analog FPV · G3 Fusion" : "Raven QuadFusion",
+            .label = "Analog FPV · G3 Fusion",
             .value = ch_txt,
             .detail = "Open 5.8 GHz channel tuner & band scanner",
-            .kind = TG_ITEM_HERO,
+            .kind = TG_ITEM_SUBMENU,
             .icon = TG_ICON_SIGNAL,
             .level = 4,
             .dot = TG_UI_DOT_AMBER,
-            .keys = "OK  open",
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, g_has.analog ? "analog" : "twotoz_analog" });
-    }
-
-    add_row((tg_ui_item){ .label = "COCKPIT APPS & LINKS", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });
-
-    if (g_has.analog && g_has.raven) {
-        add_row((tg_ui_item){
-            .label = "Raven Analog · QuadFusion",
-            .detail = "Alternative 4-antenna 5.8 GHz analog receiver",
-            .kind = TG_ITEM_SUBMENU,
-            .icon = TG_ICON_SIGNAL,
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, "twotoz_analog" });
-    }
-    if (g_has.pcdisplay) {
-        add_row((tg_ui_item){
-            .label = "Remote Display",
-            .detail = "Wireless Android Cast (:4175), Phone Cinema & USB-C monitor",
-            .kind = TG_ITEM_SUBMENU,
-            .icon = TG_ICON_DISPLAY,
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, "pcdisplay" });
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "analog" });
     }
     if (g_has.cinema) {
         add_row((tg_ui_item){
@@ -461,18 +463,6 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .kind = TG_ITEM_SUBMENU,
             .icon = TG_ICON_DISPLAY,
         }, (row_meta){ ACT_LAUNCH_MOD, 0, "cinema_player" });
-    }
-    if (g_has.screencast) {
-        char sv[48] = "Ready";
-        int tn = live_mod_status("screencast", sv, sizeof sv);
-        add_row((tg_ui_item){
-            .label = "Screen Cast",
-            .detail = "Stream live goggles view over USB or Wi-Fi",
-            .value = tn >= 0 ? strf("%s", sv) : "Off",
-            .kind = TG_ITEM_SUBMENU,
-            .icon = TG_ICON_CAST,
-            .dot = tn >= 0 ? tone_dot(tn) : 0,
-        }, (row_meta){ ACT_LAUNCH_MOD, 0, "screencast" });
     }
     if (g_has.backpack) {
         char sv[48] = "Off";
@@ -485,6 +475,18 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .icon = TG_ICON_WIFI,
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
         }, (row_meta){ ACT_TOGGLE_MOD, 0, "backpack" });
+    }
+    if (g_has.head_gestures) {
+        char sv[48] = "Off";
+        int tn = live_mod_status("head_gestures", sv, sizeof sv);
+        add_row((tg_ui_item){
+            .label = "Head Gestures (100 Hz IMU)",
+            .detail = "Toggle hands-free HUD & DVR gesture daemon",
+            .value = tn >= 0 ? strf("%s", sv) : "Off",
+            .kind = TG_ITEM_ACTION,
+            .icon = TG_ICON_SETTINGS,
+            .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
+        }, (row_meta){ ACT_TOGGLE_MOD, 0, "head_gestures" });
     }
     if (g_has.osmo_action) {
         char sv[48] = "", mac[24] = "", fp[300];
@@ -501,17 +503,37 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .dot = tn >= 0 ? tone_dot(tn) : (mac[0] ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY),
         }, (row_meta){ ACT_LAUNCH_MOD, 0, "osmo_action" });
     }
-    if (g_has.head_gestures) {
-        char sv[48] = "Off";
-        int tn = live_mod_status("head_gestures", sv, sizeof sv);
+    if (g_has.raven) {
         add_row((tg_ui_item){
-            .label = "Head Gestures (100 Hz IMU)",
-            .detail = "Toggle hands-free HUD & DVR gesture daemon",
+            .label = "Raven Analog · QuadFusion",
+            .value = !g_has.analog ? ch_txt : NULL,
+            .detail = g_has.analog ? "Alternative 4-antenna 5.8 GHz analog receiver"
+                                   : "Open 5.8 GHz channel tuner & band scanner",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_SIGNAL,
+            .level = !g_has.analog ? 4 : 0,
+            .dot = !g_has.analog ? TG_UI_DOT_AMBER : 0,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "twotoz_analog" });
+    }
+    if (g_has.pcdisplay) {
+        add_row((tg_ui_item){
+            .label = "Remote Display",
+            .detail = "Wireless Android Cast (:4175), Phone Cinema & USB-C monitor",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_DISPLAY,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "pcdisplay" });
+    }
+    if (g_has.screencast) {
+        char sv[48] = "Ready";
+        int tn = live_mod_status("screencast", sv, sizeof sv);
+        add_row((tg_ui_item){
+            .label = "Screen Cast",
+            .detail = "Stream live goggles view over USB or Wi-Fi",
             .value = tn >= 0 ? strf("%s", sv) : "Off",
-            .kind = TG_ITEM_ACTION,
-            .icon = TG_ICON_SETTINGS,
-            .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
-        }, (row_meta){ ACT_TOGGLE_MOD, 0, "head_gestures" });
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_CAST,
+            .dot = tn >= 0 ? tone_dot(tn) : 0,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "screencast" });
     }
     if (g_has.network) {
         char sv[48] = "Off";
@@ -525,6 +547,8 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
         }, (row_meta){ ACT_TOGGLE_MOD, 0, "network" });
     }
+
+    sort_rows(mod_start, g_nrows);
 
     add_row((tg_ui_item){
         .label = "Mod Settings (Wi-Fi, Analog, Logs)",

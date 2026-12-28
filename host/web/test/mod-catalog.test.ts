@@ -5,7 +5,7 @@ import { modSource } from "../../core/src/mod/source.ts";
 import type { Bundle } from "../../core/src/bundle.ts";
 import type { InstalledMods } from "../../core/src/mod/installed.ts";
 import type { KnownMod } from "../../core/src/mod/proxy.ts";
-import { availableUpdates, catalogChoices, catalogReleases, compatibleManifest, compatibleReleases, filterMods, isInstalledRelease, isLegacyMod, isUntrustedItem, marketplaceSelection, needsReplacement, mergeRepositories, modSelectionKey, modVariantKey, replacedOwner, repositoryOptions, sourceLabel, spdxLicenseUrl, versionOptions, type ListedMod } from "../src/lib/mod-catalog.ts";
+import { availableUpdates, catalogChoices, catalogReleases, compareModNames, compatibleManifest, compatibleReleases, filterMods, isInstalledRelease, isLegacyMod, isUntrustedItem, marketplaceSelection, needsReplacement, mergeRepositories, modSelectionKey, modVariantKey, replacedOwner, repositoryOptions, sourceLabel, spdxLicenseUrl, versionOptions, type ListedMod } from "../src/lib/mod-catalog.ts";
 import { changeAction, platformAction, reviewWarnings } from "../src/lib/mod-review.ts";
 import { loadModDetails, type ModDetailsTarget } from "../src/lib/mod-details.ts";
 import { highlightJson } from "../src/lib/json-highlight.ts";
@@ -404,4 +404,18 @@ test("untrusted marketplace releases are listed after the rest whatever the sort
   assert.deepEqual(mods.map(isUntrustedItem), [true, false, false, false], "a local checkout is the user's own, not untrusted");
   assert.deepEqual(filterMods(mods, "", "all", "all", "name", "all", "all", () => false).map((item) => item.mod.id),
     ["alpha", "beta", "delta", "gamma"], "a card showing its local checkout is not grouped as untrusted");
+});
+
+test("compareModNames and filterMods sort display names alphabetically case-insensitively", () => {
+  const names = ["Wi-Fi Network", "Remote Display", "Real View wide", "analog FPV", "G3 Boot Launcher", "UI Themes"];
+  assert.deepEqual([...names].sort((a, b) => compareModNames(a, b)), [
+    "analog FPV", "G3 Boot Launcher", "Real View wide", "Remote Display", "UI Themes", "Wi-Fi Network",
+  ]);
+  const item = (id: string, name: string): ListedMod => ({
+    kind: "local", mod: { id, directory: id, manifest: manifest(id, "1.0.0", { name }) },
+  });
+  const unsorted = [item("pcdisplay", "Remote Display"), item("realview_wide", "Real View wide"),
+    item("cockpit_launcher", "G3 Boot Launcher"), item("analog", "analog FPV")];
+  assert.deepEqual(filterMods(unsorted, "", "all", "all", "name").map((x) => x.mod.id),
+    ["analog", "cockpit_launcher", "realview_wide", "pcdisplay"]);
 });

@@ -2,6 +2,7 @@
   import { resolve } from "$app/paths";
   import { app } from "#web/app.svelte.ts";
   import { devPath } from "#core/contract.ts";
+  import { compareModNames } from "#web/mod-catalog.ts";
   import ReportButtons from "./ReportButtons.svelte";
 
   let source = $state<"tinkerglass" | "bridge" | "pc">("tinkerglass");
@@ -26,7 +27,8 @@
   });
 
   const lines = $derived(text.split("\n").filter(Boolean));
-  const comps = $derived([...new Set(lines.map((l) => l.match(/^\S+ [DIWE] ([^[\s]+)\[/)?.[1]).filter(Boolean))] as string[]);
+  const comps = $derived(([...new Set(lines.map((l) => l.match(/^\S+ [DIWE] ([^[\s]+)\[/)?.[1]).filter(Boolean))] as string[])
+    .sort((a, b) => compareModNames(a, b)));
   const shown = $derived(source === "pc" ? lines : lines.filter((l) =>
     (comp === "all" || l.includes(` ${comp}[`)) && (level === "all" || / [WE] /.test(l.slice(24, 28)))));
 

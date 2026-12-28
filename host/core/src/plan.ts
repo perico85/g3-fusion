@@ -102,14 +102,16 @@ export function fitsRamInstall(plan: Pick<Plan, "files">): boolean {
 /** One line per menu entry: id, priority, label, subtitle, icon, run, args. */
 export function menuText(mods: BundleMod[]): string {
   const clean = (s: string) => s.replace(/[\t\r\n]/g, " ").trim();
-  const rows: { prio: number; line: string }[] = [];
+  const rows: { prio: number; label: string; line: string }[] = [];
   for (const m of mods) {
     const root = modRoot(m.manifest.id);
     (m.manifest.menu ?? []).forEach((e, i) => {
+      const label = clean(e.label);
       rows.push({
         prio: e.priority ?? 500,
+        label,
         line: [
-          `${m.manifest.id}.${i}`, String(e.priority ?? 500), clean(e.label), clean(e.subtitle ?? ""),
+          `${m.manifest.id}.${i}`, String(e.priority ?? 500), label, clean(e.subtitle ?? ""),
           e.icon ? `${root}/${e.icon}` : "", `${root}/bin/${e.run}`, (e.args ?? []).join(" "),
           ...(e.kind ? [e.kind, e.state ?? ""] : []),
         ].join("\t"),
@@ -120,7 +122,7 @@ export function menuText(mods: BundleMod[]): string {
   // among them, or a row of a mod's page); the menu service's C entries take what is left
   if (rows.length > device.limits.menu_entries)
     throw new Error(`${rows.length} menu entries in this selection; the goggles' menu holds ${device.limits.menu_entries}`);
-  rows.sort((a, b) => a.prio - b.prio);
+  rows.sort((a, b) => a.prio - b.prio || a.label.localeCompare(b.label, undefined, { sensitivity: "base" }) || a.label.localeCompare(b.label));
   return rows.map((r) => r.line + "\n").join("");
 }
 

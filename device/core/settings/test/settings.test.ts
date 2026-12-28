@@ -731,6 +731,15 @@ test("the Mods list: a row per mod with a page, its switch's state, nothing star
   assert.equal(launched(r), "", "neither entering nor leaving starts anything");
 });
 
+test("Mods list and equal-order Home rows sort alphabetically (case-insensitive)", () => {
+  const mk = (id: string, name: string, order: number) => validateManifest({
+    ...tones, id, name, home: { order, glyph: "settings", idle: "Off" },
+  });
+  const r = withMenu(mk("zz", "zebra", 35), mk("bb", "Beta", 35), mk("aa", "alpha", 35));
+  assert.deepEqual(last(r, MODS_LIST).items.map((i) => i.label), ["alpha", "Beta", "zebra"]);
+  assert.deepEqual(of(last(r, "BACK"), K.LIVE).map((i) => i.label), ["alpha", "Beta", "zebra"]);
+});
+
 test("a page's first row is its switch: it asks core.menu to run the program and stays", () => {
   for (const key of ["OK", "RIGHT", "LEFT"]) {
     const r = withMenu();

@@ -110,7 +110,8 @@ export function statusText(s: TgdStatus | null, fw: FirmwareInfo, style: StatusS
     }
     return out;
   };
-  const kind = (k: "core" | "mod") => mods.filter((m) => m.kind === k);
+  const kind = (k: "core" | "mod") => mods.filter((m) => m.kind === k)
+    .sort((a, b) => a.id.localeCompare(b.id, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id));
   section(`Mods (${kind("mod").length})`);
   lines.push(...grid(kind("mod")));
   section(`Core (${kind("core").length})`);

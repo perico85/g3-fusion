@@ -89,6 +89,18 @@ test("the More menu: core entries only, and no hidden one", () => {
     ["added", "added", "added", "more 1", "more 0", "more 0", "more 0"]);
 });
 
+test("menu slots sort by priority, breaking ties alphabetically (case-insensitive) by label", () => {
+  const { drive } = setup();
+  assert.deepEqual(drive(
+    "line core.settings.0|100|G3 Fusion Settings|||core/bin/s|",
+    "line zmod.0|200|Wi-Fi Network|||mods/zmod/bin/z|",
+    "line amod.0|200|analog FPV|||mods/amod/bin/a|",
+    "line bmod.0|200|Remote Display|||mods/bmod/bin/b|",
+    "line cmod.0|150|Cinema Player|||mods/cmod/bin/c|",
+    "sort",
+  ).at(-1), "Demo,G3 Fusion Settings,Cinema Player,analog FPV,Remote Display,Wi-Fi Network");
+});
+
 test("an icon too large for the N3's sidebar is scaled to fit; a smaller one stays as it is", () => {
   const { drive } = setup();
   const red = "ff0000ff", blue = "0000ffff", clear = "00000000";

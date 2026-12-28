@@ -18,6 +18,7 @@
   import { formatKb, sdCard, type SystemInfo } from "#core/sysinfo.ts";
   import { IS_DEV } from "#web/site.ts";
   import { t } from "#web/i18n.svelte.ts";
+  import { compareModNames } from "#web/mod-catalog.ts";
 
   const s = $derived(app.status);
   const installedDir = $derived(app.status?.dir);
@@ -45,7 +46,8 @@
       ...m, manifest: marketplace?.mods.find((item) => item.id === m.id)?.release?.manifest ??
         marketplace?.mods.find((item) => item.id === m.id)?.local?.meta.manifest ??
         app.bundle?.meta.mods.find((b) => b.manifest.id === m.id)?.manifest,
-    })),
+    })).sort((a, b) =>
+      compareModNames(a.manifest?.name ?? a.id, b.manifest?.name ?? b.id) || a.id.localeCompare(b.id)),
   );
   let selectedId = $state<string | null>(null);
   let dirtyMods = $state<Record<string, boolean>>({});
@@ -191,7 +193,7 @@
       </div>
       {#if upd.changed.length || upd.core}
         <ul class="small">
-          {#each upd.changed as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
+          {#each [...upd.changed].sort((a, b) => compareModNames(a.name, b.name) || a.id.localeCompare(b.id)) as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
           {#if upd.core}<li>G3 Fusion core</li>{/if}
         </ul>
       {/if}
@@ -215,7 +217,7 @@
       <strong>This site has an older version: {down.from} → {down.to}</strong>
       {#if down.changed.length || down.core}
         <ul class="small">
-          {#each down.changed as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
+          {#each [...down.changed].sort((a, b) => compareModNames(a.name, b.name) || a.id.localeCompare(b.id)) as c (c.id)}<li>{c.name} {c.from} → {c.to}</li>{/each}
           {#if down.core}<li>G3 Fusion core</li>{/if}
         </ul>
       {/if}

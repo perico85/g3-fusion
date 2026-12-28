@@ -10,6 +10,7 @@
   import { targetPlatform } from "#core/contract.ts";
   import { IS_DEV, PREVIEW_PR, SOURCE } from "#web/site.ts";
   import { t } from "#web/i18n.svelte.ts";
+  import { compareModNames } from "#web/mod-catalog.ts";
   import Icon from "./Icon.svelte";
   import { modIcon } from "#web/mod-icons.ts";
   import InstallSpace from "./InstallSpace.svelte";
@@ -22,7 +23,8 @@
   const mods = $derived(
     (app.bundle?.meta.mods ?? []).filter((m) =>
       !isCore(m.manifest.id) && supportsPlatform(m.manifest, platform)
-      && (app.devMode || PREVIEW_PR !== undefined || !isAlpha(m.manifest))),
+      && (app.devMode || PREVIEW_PR !== undefined || !isAlpha(m.manifest)))
+      .sort((a, b) => compareModNames(a.manifest.name, b.manifest.name) || a.manifest.id.localeCompare(b.manifest.id)),
   );
   let chosen = $state<string[]>(app.selection());
   /** What the chosen mods require (the install adds it whatever its box says): id → the name of a mod that needs it */

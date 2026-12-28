@@ -96,6 +96,13 @@ static inline int cl_step_wrap(int cur, int n, int dir) {
     return (cur + dir + n) % n;
 }
 
+static inline int cl_str_cmp_ci(const char *a, const char *b) {
+    const char *sa = a ? a : "";
+    const char *sb = b ? b : "";
+    int c = strcasecmp(sa, sb);
+    return c ? c : strcmp(sa, sb);
+}
+
 /* ---- Atomic key=value Config Helpers -------------------------------------- */
 
 static inline int cl_conf_get(const char *path, const char *key, char *out, size_t cap, const char *dflt) {

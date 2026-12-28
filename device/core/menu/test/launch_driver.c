@@ -92,6 +92,11 @@ int main(int argc, char **argv) {
             int on = -1;
             for (int i = 0; i < g_nslots; i++) if (!strcmp(g_slots[i].id, line + 5)) on = in_more_menu(&g_slots[i]);
             printf("more %d\n", on);
+        } else if (!strcmp(line, "sort")) {
+            sort_slots();
+            for (int i = 0; i < g_nslots; i++)
+                printf("%s%s", i ? "," : "", g_slots[i].label);
+            printf("\n");
         } else if (!strncmp(line, "shrink ", 7)) {
             char *save = NULL, *t = strtok_r(line + 7, " ", &save);
             int n[4] = { 0 };

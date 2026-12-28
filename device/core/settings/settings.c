@@ -151,9 +151,15 @@ static const char *run_name(const char *id) {
     return !strncmp(id, "core.", 5) ? id + 5 : id;
 }
 
+static int home_after(const home_t *a, const home_t *b) {
+    if (a->order != b->order) return a->order > b->order;
+    int c = strcasecmp(a->label, b->label);
+    return (c ? c : strcmp(a->label, b->label)) > 0;
+}
+
 static void sort_home(void) {
     for (int i = 1; i < g_nhome; i++)
-        for (int j = i; j > 0 && g_home[j - 1].order > g_home[j].order; j--) {
+        for (int j = i; j > 0 && home_after(&g_home[j - 1], &g_home[j]); j--) {
             home_t t = g_home[j];
             g_home[j] = g_home[j - 1];
             g_home[j - 1] = t;
@@ -639,11 +645,16 @@ static void link_apps(void) {
     g_nmods = kept;
 }
 
-/* The list in name order, whatever order the mods were installed in */
+/* The list in name order (case-insensitive), whatever order the mods were installed in */
+static int mod_after(const modset_t *a, const modset_t *b) {
+    int c = strcasecmp(a->name, b->name);
+    return (c ? c : strcmp(a->name, b->name)) > 0;
+}
+
 static void sort_mods(void) {
     static modset_t t;
     for (int i = 1; i < g_nmods; i++)
-        for (int j = i; j > 0 && strcasecmp(g_mods[j - 1].name, g_mods[j].name) > 0; j--) {
+        for (int j = i; j > 0 && mod_after(&g_mods[j - 1], &g_mods[j]); j--) {
             t = g_mods[j];
             g_mods[j] = g_mods[j - 1];
             g_mods[j - 1] = t;

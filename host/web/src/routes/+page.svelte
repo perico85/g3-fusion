@@ -3,7 +3,8 @@
   import GogglesPreview from "#web/components/GogglesPreview.svelte";
   import Icon, { type IconName } from "#web/components/Icon.svelte";
   import LauncherShowcase from "#web/components/LauncherShowcase.svelte";
-  import { t } from "#web/i18n.svelte.ts";
+  import { i18n, t } from "#web/i18n.svelte.ts";
+  import { compareModNames } from "#web/mod-catalog.ts";
   import { REPO_URL } from "#web/site.ts";
 
   let headset = $state<"g3" | "n3">("g3");
@@ -23,7 +24,10 @@
     { icon: "type", id: "osd", name: t("mod_osd_name"), tag: "BETAFLIGHT / INAV", desc: t("mod_osd_desc"), g3: true, n3: false },
   ]);
 
-  const visibleMods = $derived(MODS.filter((m) => (headset === "g3" ? m.g3 : m.n3)));
+  const visibleMods = $derived(
+    MODS.filter((m) => (headset === "g3" ? m.g3 : m.n3))
+      .sort((a, b) => compareModNames(a.name, b.name, i18n.lang) || a.id.localeCompare(b.id)),
+  );
 
   const safety = $derived<{ icon: IconName; title: string; text: string }[]>([
     { icon: "shield", title: t("safe1_title"), text: t("safe1_text") },

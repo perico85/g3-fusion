@@ -6,6 +6,7 @@
   import Icon from "#web/components/Icon.svelte";
   import ModCatalog from "#web/components/ModCatalog.svelte";
   import { i18n, t } from "#web/i18n.svelte.ts";
+  import { compareModNames } from "#web/mod-catalog.ts";
   import { modIcon } from "#web/mod-icons.ts";
   import { getModuleGuide } from "#web/module-guides.ts";
   import { BUNDLES, HAS_CAST_APK, HAS_DESKTOP_LINUX, HAS_DESKTOP_WIN, HAS_RAVEN_ZIP } from "#web/site.ts";
@@ -18,7 +19,8 @@
   const bundledMods = $derived(
     (app.bundle?.meta.mods ?? [])
       .map((m) => m.manifest)
-      .filter((m) => !isCore(m.id) && !isAlpha(m)),
+      .filter((m) => !isCore(m.id) && !isAlpha(m))
+      .sort((a, b) => compareModNames(a.name, b.name, i18n.lang) || a.id.localeCompare(b.id)),
   );
 
   const locals = $derived(

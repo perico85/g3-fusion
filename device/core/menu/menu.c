@@ -43,6 +43,7 @@
 #include <stdlib.h>
 #include <pthread.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/wait.h>
 #include <unistd.h>
 
@@ -101,11 +102,17 @@ static char **g_app_env;
 
 /* ---- registry ------------------------------------------------------------- */
 
+static int slot_after(const slot_t *a, const slot_t *b) {
+    if (a->priority != b->priority) return a->priority > b->priority;
+    int c = strcasecmp(a->label, b->label);
+    return (c ? c : strcmp(a->label, b->label)) > 0;
+}
+
 static void sort_slots(void) {
     for (int i = 1; i < g_nslots; i++) {
         slot_t tmp = g_slots[i];
         int j = i;
-        while (j > 0 && g_slots[j - 1].priority > tmp.priority) { g_slots[j] = g_slots[j - 1]; j--; }
+        while (j > 0 && slot_after(&g_slots[j - 1], &tmp)) { g_slots[j] = g_slots[j - 1]; j--; }
         g_slots[j] = tmp;
     }
 }
