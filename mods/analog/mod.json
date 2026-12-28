@@ -6,18 +6,6 @@
   "version": "0.9.1",
   "summary": "Analog 5.8 GHz video on the goggles' own radio (tinkerglass-mod-analog main + G3 Fusion SD CSV flight logger).",
   "description": "Analog video via the goggles' own O4 radio, no receiver module. Synced to upstream tinkerglass-mod-analog main (v0.9.0+): per-antenna noise-weighted 4-antenna MRC (conj(h)/N_i), weak-signal FM carrier recovery (follow.c), phase-impulse click filter + 6 MHz channel filter, sync flywheel & lost-line hold, live Quick Bar Picture controls (brightness, contrast & colour for 4 cameras), Small 1024x768 shape, external DVR trigger (rec-toggle for ELRS Backpack), fractional panel clock trim, plus G3 Fusion's non-blocking microSD CSV flight telemetry logger (/G3FUSION/*.CSV paired with DJI DVR clips). Stable on Goggles 3 (01.00.1600) and Goggles N3 (01.00.0900).",
-  "images": [
-    "docs/screenshots/aircraft-list.png",
-    "docs/screenshots/bottom-menu.png",
-    "docs/screenshots/channel-list.png",
-    "docs/screenshots/channel-matrix.png",
-    "docs/screenshots/noise.png",
-    "docs/screenshots/settings-search.png",
-    "docs/screenshots/settings1.png",
-    "docs/screenshots/settings2.png",
-    "docs/screenshots/settings3.png",
-    "docs/screenshots/spectrum.png"
-  ],
   "authors": [
     {
       "name": "MacieGx",

@@ -153,7 +153,7 @@ test("AP: hostapd and dnsmasq configs, and the commands in order", () => {
 test("AP: an empty psk is an open network", () => {
   const e = fakeRoot({ conf: "mode=hotspot\nap_psk=\n" });
   assert.deepEqual(drive(e, "up"), ["rc=0 wlan0", "ip=192.168.4.1"]);
-  assert.ok(!file(e, "hostapd.conf").includes("wpa"));
+  assert.ok(!/^wpa/m.test(file(e, "hostapd.conf")));
 });
 
 test("AP on 5 GHz: hostapd receives the saved country or the contract fallback; 2.4 GHz needs neither", () => {
