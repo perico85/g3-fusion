@@ -348,11 +348,21 @@ static int check_camera(void) {
  * serial until init changes it: a service starts, stops or restarts. No wakeups while nothing
  * happens. A property not set since boot is waited for on the global serial, which every
  * property change wakes, until it appears. */
+/* Read a property's current serial via the public Android API 26+ callback (NDK r27+ removed
+ * the private __system_property_serial / __system_property_area_serial declarations). */
+static void read_serial_cb(void *cookie, const char *name, const char *value, uint32_t serial) {
+    (void)name;
+    (void)value;
+    *(uint32_t *)cookie = serial;
+}
+
 static void *watch_prop(void *name) {
     const prop_info *pi;
-    uint32_t s = __system_property_area_serial();
+    uint32_t s = 0;
+    const struct timespec zero = {0, 0};
+    __system_property_wait(NULL, 0, &s, &zero);
     while (!(pi = __system_property_find(name))) __system_property_wait(NULL, s, &s, NULL);
-    s = __system_property_serial(pi);
+    __system_property_read_callback(pi, read_serial_cb, &s);
     wake();                                             /* a change before this one: look now */
     for (;;)
         if (__system_property_wait(pi, s, &s, NULL)) wake();
