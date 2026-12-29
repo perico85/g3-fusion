@@ -1,0 +1,9 @@
+minimp3.h is dedicated to the public domain under CC0-1.0 by lieff
+(https://github.com/lieff/minimp3).
+
+kb_sound.h is copied from tinkerglass-mod-headphones (kb_headphones v0.6.1)
+by Kristian-Buriasco (https://github.com/Kristian-Buriasco/tinkerglass-mod-headphones),
+licensed under AGPL-3.0-or-later.
+
+At run time on DJI Goggles 3, AAC (.m4a/.aac) playback dynamically loads
+libAACdec.so already present on the goggles' system image; it is not bundled here.

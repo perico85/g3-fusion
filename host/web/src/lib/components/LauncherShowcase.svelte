@@ -23,6 +23,7 @@
     { id: "sys", file: "showcase/09-system.webp", theme: "Steam Deck", titleKey: "sc_s9_title", descKey: "sc_s9_desc" },
     { id: "osmo", file: "showcase/osmo_action_ble.png", theme: "Osmo BLE 5.0", titleKey: "sc_s10_title", descKey: "sc_s10_desc" },
     { id: "gest", file: "showcase/head_gestures_osmo.png", theme: "100 Hz IMU", titleKey: "sc_s11_title", descKey: "sc_s11_desc" },
+    { id: "music", file: "showcase/music_player_quickbar.png", theme: "O4 DVR Mix", titleKey: "sc_s12_title", descKey: "sc_s12_desc" },
   ];
 
   let viewMode = $state<"video" | "gallery">("video");

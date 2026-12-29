@@ -324,6 +324,37 @@ static void run_osmo_toggle(osmo_cli_res_t *res) {
     osmo_parse_cli_output(out, res);
 }
 
+static int run_music_cmd(const char *cmd) {
+    const char *cur = getenv("TG_CURRENT_DIR");
+    char bin[320];
+    if (cur && *cur) snprintf(bin, sizeof bin, "%s/mods/music_player/bin/music_daemon", cur);
+    else snprintf(bin, sizeof bin, "%s/mods/music_player/bin/music_daemon", TG_PATH_CURRENT);
+    if (access(bin, X_OK) != 0) return -1;
+
+    pid_t pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+        int nul = open("/dev/null", O_RDWR);
+        if (nul >= 0) { dup2(nul, 0); dup2(nul, 1); dup2(nul, 2); }
+        for (int f = 3; f < 256; f++) close(f);
+        char mcfg[300], mrun[300];
+        const char *slash = strrchr(g_cfg_file, '/');
+        if (slash && slash > g_cfg_file)
+            snprintf(mcfg, sizeof mcfg, "%.*s/music_player.conf", (int)(slash - g_cfg_file), g_cfg_file);
+        else
+            snprintf(mcfg, sizeof mcfg, "%s/music_player.conf", TG_PATH_CONFIG);
+        snprintf(mrun, sizeof mrun, "%s/music_player", g_run_root);
+        setenv("TG_MOD_ID", "music_player", 1);
+        setenv("TG_CONFIG_FILE", mcfg, 1);
+        setenv("TG_RUN_DIR", mrun, 1);
+        execl(bin, "music_daemon", cmd, (char *)NULL);
+        _exit(127);
+    }
+    int st = 0;
+    waitpid(pid, &st, 0);
+    return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
+}
+
 /* ---- Non-blocking Overlay Publisher (zero conflict with Analog HUD) ------- */
 
 typedef struct {
@@ -906,6 +937,17 @@ static int run_daemon(pid_t watch_pid) {
                               : ot.tone == 3 ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY;
                     show_mode = SHOW_TOAST;
                     show_until = now_ms() + 3000;
+                    last_draw = 0;
+                } else if (act == HG_ACT_MUSIC_PLAY || act == HG_ACT_MUSIC_NEXT) {
+                    int ok = run_music_cmd(act == HG_ACT_MUSIC_PLAY ? "toggle-play" : "next") == 0;
+                    snprintf(toast_title, sizeof toast_title, "%s",
+                             ok ? (act == HG_ACT_MUSIC_PLAY ? "MUSIC PLAY / PAUSE" : "NEXT TRACK")
+                                : "MUSIC PLAYER");
+                    snprintf(toast_sub, sizeof toast_sub, "%s",
+                             ok ? "Triggered via Head Gestures" : "Enable Music Player mod first");
+                    toast_dot = ok ? TG_UI_DOT_GREEN : TG_UI_DOT_AMBER;
+                    show_mode = SHOW_TOAST;
+                    show_until = now_ms() + TOAST_DURATION_MS;
                     last_draw = 0;
                 }
                 /* Flush any IMU backlog queued while the action ran & re-anchor neutral center */

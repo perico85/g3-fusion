@@ -1,0 +1,146 @@
+{
+  "schema": 3,
+  "sdk": "^1.6.0",
+  "id": "music_player",
+  "name": "Music Player & DVR Soundtrack",
+  "version": "0.1.0",
+  "summary": "Quick-drawer FPV music player for Bluetooth headphones & USB-C audio with lossless O4 DVR MP4 soundtrack embedding and headphone-button Osmo Action 6 REC trigger.",
+  "description": "Plays your microSD /Music tracks (.m4a, .mp3, .wav, .aac, sorted alphabetically) directly on DJI Goggles 3 through Bluetooth Headphones (kb_headphones v0.6.1 sound.sock with AVRCP controls) or zero-interference USB-C Audio DACs, and can automatically embed the exact song segment you were listening to straight into your DJI O4 / goggles DVR .MP4/.MOV recording with zero video re-encoding (saving a safe DJI_nnnn_MUSIC.MP4 copy by default, or optionally replacing the original atomically). Double-tap Joystick DOWN (or hold DOWN for 0.5 s) over the live FPV view to summon the translucent floating Quick Music Drawer without interfering with DJI's stock Down x1 shortcut bar — pick a song and press OK to play immediately. Optionally map your Bluetooth headphones' Prev or Play/Pause button to trigger your paired DJI Osmo Action 6 REC hands-free while listening to music.",
+  "authors": [
+    { "name": "G3 Fusion" }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "platforms": { "zv902": "1.0.1600" },
+  "requires": { "core.display": "^1.2.0", "core.menu": "^1.0.0" },
+  "default": false,
+  "maturity": "beta",
+  "capabilities": [
+    "scans /mnt/media_rw/sdcard0/Music (and /MUSIC, /Audio) for .m4a, .mp3, .wav, and .aac tracks sorted A-Z, closing open file handles whenever paused or stopped for safe USB-C plug-in",
+    "streams 44.1 kHz stereo PCM to Bluetooth Headphones via kb_headphones sound.sock (supporting AVRCP Play/Pause/Next/Prev and optional Osmo Action 6 REC button trigger) or to a USB-C Audio DAC via ALSA (/dev/snd/pcmC*D0p)",
+    "watches Joystick DOWN (/dev/input/event3) to open a floating translucent Quick Music Drawer (Down x2 or Hold 0.5 s) over the live flight view without blocking DJI menus or popups",
+    "watches DJI RecordManager state and losslessly muxes the active .m4a/.mp3/.aac track into finished DJI O4 DVR .MP4/.MOV videos off-thread (zero video re-encoding; DJI_nnnn_MUSIC.MP4 copy by default)"
+  ],
+  "build": {
+    "preload": {
+      "src": ["music_player.c"],
+      "libs": ["dl"]
+    },
+    "bins": {
+      "music_daemon": {
+        "src": ["music_daemon.c"],
+        "use": ["ui"],
+        "libs": ["m", "dl"]
+      },
+      "music_quickbar": {
+        "src": ["music_quickbar.c"],
+        "use": ["ui"]
+      }
+    }
+  },
+  "menu": [
+    {
+      "label": "Music Player",
+      "subtitle": "Library, Bluetooth/USB-C audio & O4 DVR soundtrack",
+      "run": "music_quickbar",
+      "priority": 232,
+      "kind": "app"
+    },
+    {
+      "label": "Music Quick Drawer",
+      "run": "music_quickbar",
+      "args": ["--quick"],
+      "priority": 233,
+      "hidden": true
+    }
+  ],
+  "config": {
+    "auto_start": {
+      "type": "bool",
+      "label": "Start on boot",
+      "default": true,
+      "live": true,
+      "help": "Start the background music engine and DVR soundtrack watcher automatically when the goggles boot."
+    },
+    "quick_trigger": {
+      "type": "enum",
+      "label": "Quick drawer trigger",
+      "default": "Down x2 / Hold (0.5 s)",
+      "options": ["Down x2 / Hold (0.5 s)", "Down x1 (override)", "Off"],
+      "live": true,
+      "help": "How to open the floating Quick Music Drawer over the live FPV view. Default Down x2 / Hold (0.5 s) keeps DJI's stock Down x1 shortcut bar intact."
+    },
+    "audio_output": {
+      "type": "enum",
+      "label": "Audio output",
+      "default": "Auto (BT + USB-C)",
+      "options": ["Auto (BT + USB-C)", "Bluetooth Headphones", "USB-C Audio", "DVR Soundtrack Only"],
+      "live": true,
+      "help": "Auto uses Bluetooth Headphones (kb_headphones) on the ground and falls back to USB-C Audio or silent DVR clock in flight (2.4 GHz RF safe)."
+    },
+    "embed_dvr": {
+      "type": "bool",
+      "label": "Embed song in O4 DVR",
+      "default": true,
+      "live": true,
+      "help": "Automatically mux the active .m4a/.mp3/.aac song into your DJI O4 / goggles DVR video after recording stops (lossless video copy, zero re-encoding)."
+    },
+    "dvr_file_mode": {
+      "type": "enum",
+      "label": "DVR output file",
+      "default": "Keep original (_MUSIC.MP4)",
+      "options": ["Keep original (_MUSIC.MP4)", "Replace original"],
+      "live": true,
+      "help": "Keep original saves a safe copy (DJI_nnnn_MUSIC.MP4) alongside your untouched original DVR. Replace original atomically swaps the original file."
+    },
+    "bt_button_osmo": {
+      "type": "enum",
+      "label": "Headphone button action",
+      "default": "Music Next / Prev",
+      "options": ["Music Next / Prev", "Prev = Osmo REC, Next = Track", "Play/Pause = Osmo REC (paused)"],
+      "live": true,
+      "help": "Use your Bluetooth headphones' AVRCP buttons to skip songs, or map Prev / Play-Pause to start/stop your paired DJI Osmo Action 6 over simultaneous BLE."
+    },
+    "loop_mode": {
+      "type": "enum",
+      "label": "Playback loop",
+      "default": "Playlist",
+      "options": ["Playlist", "Repeat One", "Shuffle"],
+      "live": true,
+      "help": "Controls what happens when the current song finishes."
+    },
+    "volume": {
+      "type": "int",
+      "label": "Music volume",
+      "default": 80,
+      "min": 0,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "live": true,
+      "help": "Playback gain for Bluetooth headphones and USB-C audio (does not alter lossless embedded DVR audio)."
+    },
+    "hud_toast": {
+      "type": "bool",
+      "label": "OLED status toasts",
+      "default": true,
+      "live": true,
+      "help": "Show compact translucent toasts on track change, Osmo Action 6 trigger, and DVR soundtrack completion."
+    },
+    "music_folder": {
+      "type": "string",
+      "label": "Extra music folder",
+      "default": "",
+      "live": true,
+      "help": "Optional custom folder path on microSD in addition to /Music, /MUSIC, and /Audio."
+    }
+  },
+  "home": {
+    "order": 34,
+    "glyph": "devices",
+    "idle": "Ready",
+    "hint": "Down x2 / Hold for Quick Drawer · /Music on microSD",
+    "card": true,
+    "footer": "Music",
+    "pills": ["devices"]
+  }
+}

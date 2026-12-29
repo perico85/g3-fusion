@@ -1,0 +1,30 @@
+{
+  "schema": 3,
+  "sdk": "^1.0.0",
+  "id": "kb_headphones",
+  "name": "Bluetooth Headphones",
+  "version": "0.6.1",
+  "summary": "Hear your album clips and the goggles' beeps on AirPods or other Bluetooth headphones.",
+  "description": "Scan for Bluetooth headphones, pair them, choose which ones to use and play a test melody. Clips recorded with sound (AAC) then play with it in the goggles' album. Connecting takes a few seconds with the first clip. The play/pause button of the headphones works for the clip. Slow motion and fast forward are silent. Stay connected keeps the headphones connected after the first clip or after opening this app, and the goggles' beeps then play in them too. Bluetooth turns off by itself when a drone connects (both share 2.4 GHz); tested on the bench, not in flight. For use on the ground: DJI's own Bluetooth phone link may stop working until the goggles restart.",
+  "authors": [{ "name": "Kristian-Buriasco", "github": "https://github.com/Kristian-Buriasco" }],
+  "license": "AGPL-3.0-or-later",
+  "links": { "source": "https://github.com/Kristian-Buriasco/tinkerglass-mod-headphones", "issues": "https://github.com/Kristian-Buriasco/tinkerglass-mod-headphones/issues" },
+  "platforms": { "zv902": "1.0.1600" },
+  "requires": { "core.menu": "^1.0.0" },
+  "maturity": "beta",
+  "default": false,
+  "capabilities": ["the Bluetooth radio (loads the sprdbt_tty driver, runs hciattach, and refuses while DJI's bluetoothd runs)", "follows DJI's album player, reads the sound of the clip it plays, and plays or pauses it when you press the button on the headphones", "follows the buzzer's notes and whether a drone is connected", "stores the pairing keys of your headphones in its data folder", "lets other mods play sound through the headphones, over a socket in its run folder", "keeps the state of the album player in a small file in /tmp (RAM)"],
+  "images": ["screenshots/settings.png", "screenshots/add.png"],
+  "build": {
+    "preload": { "src": ["album_sound.c"] },
+    "bins": { "headphones": { "src": ["app.c", "bt.c", "a2dp.c", "avrcp.c", "sound.c", "album.c"], "libs": ["m"], "use": ["ui"] } }
+  },
+  "config": {
+    "keep": { "type": "bool", "label": "Stay connected", "default": true, "live": true, "help": "On: once connected, the headphones stay connected until a drone connects or the goggles turn off. Off: until 30 seconds after the last sound. Staying connected uses more battery." },
+    "beeps": { "type": "bool", "label": "Beeps in the headphones", "default": true, "live": true, "help": "The goggles' beeps also play in the headphones while they are connected, a moment later than the buzzer." },
+    "volume": { "type": "int", "label": "Headphone volume", "default": 100, "min": 0, "max": 100, "step": 10, "unit": "%", "live": true, "help": "The volume of clips and beeps in the headphones." }
+  },
+  "menu": [
+    { "label": "Bluetooth Headphones", "subtitle": "Pair and choose headphones", "run": "headphones", "page_label": "Pair and choose", "priority": 320 }
+  ]
+}

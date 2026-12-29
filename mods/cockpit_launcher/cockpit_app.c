@@ -128,7 +128,7 @@ static char g_analog_scan[256];
 static char g_analog_conf[256];
 
 static struct {
-    int analog, raven, pcdisplay, cinema, screencast, backpack, head_gestures, osmo_action, network;
+    int analog, raven, pcdisplay, cinema, screencast, backpack, head_gestures, osmo_action, music_player, kb_headphones, network;
     int themes, background, sounds, osd_fonts;
 } g_has;
 
@@ -161,6 +161,8 @@ static void init_env(void) {
     g_has.backpack      = mod_installed("backpack");
     g_has.head_gestures = mod_installed("head_gestures");
     g_has.osmo_action   = mod_installed("osmo_action");
+    g_has.music_player  = mod_installed("music_player");
+    g_has.kb_headphones = mod_installed("kb_headphones");
     g_has.network       = mod_installed("network");
     g_has.themes        = mod_installed("themes");
     g_has.background    = mod_installed("background");
@@ -481,12 +483,32 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
         int tn = live_mod_status("head_gestures", sv, sizeof sv);
         add_row((tg_ui_item){
             .label = "Head Gestures (100 Hz IMU)",
-            .detail = "Toggle hands-free HUD & DVR gesture daemon",
+            .detail = "Toggle hands-free HUD, DVR, Osmo & Music gesture daemon",
             .value = tn >= 0 ? strf("%s", sv) : "Off",
             .kind = TG_ITEM_ACTION,
             .icon = TG_ICON_SETTINGS,
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
         }, (row_meta){ ACT_TOGGLE_MOD, 0, "head_gestures" });
+    }
+    if (g_has.kb_headphones) {
+        add_row((tg_ui_item){
+            .label = "Bluetooth Headphones",
+            .detail = "Pair AirPods / BT earbuds (A2DP + AVRCP, coexists with Osmo BLE)",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_DEVICES,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "kb_headphones" });
+    }
+    if (g_has.music_player) {
+        char sv[48] = "Ready";
+        int tn = live_mod_status("music_player", sv, sizeof sv);
+        add_row((tg_ui_item){
+            .label = "Music Player & O4 DVR Mix",
+            .detail = "microSD /Music player (BT / USB-C) + lossless O4 DVR soundtrack",
+            .value = (tn >= 0 && sv[0]) ? strf("%s", sv) : "Ready",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_DEVICES,
+            .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_BLUE,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "music_player" });
     }
     if (g_has.osmo_action) {
         char sv[48] = "", mac[24] = "", fp[300];

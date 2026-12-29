@@ -133,6 +133,26 @@ const ES: Record<string, ModuleGuide> = {
     ],
     controls: "Muestra la IP activa y el estado del enlace directamente en la pantalla de Inicio de la consola.",
   },
+  kb_headphones: {
+    how: "Añade emparejamiento y audio Bluetooth Clásico (A2DP + botones AVRCP) directo a las DJI Goggles 3 para escuchar música, clips del álbum y pitidos en AirPods o auriculares Bluetooth (mod de Kristian-Buriasco, licencia AGPL-3.0-or-later) — con convivencia BLE simultánea para poder controlar la Osmo Action 6 sin cortar la música.",
+    steps: [
+      "Abre Más → G3 Fusion → Mods → Bluetooth Headphones y entra en 'Add headphones' con tus auriculares en modo emparejamiento.",
+      "Empareja tus auriculares una sola vez: a partir de ahí se conectan solos cuando reproduces música en Music Player o un clip con audio en el álbum.",
+      "Al conectar un dron O4, el Bluetooth se apaga automáticamente por seguridad en 2.4 GHz para no interferir con el enlace de radio.",
+    ],
+    controls: "Los botones físicos de los auriculares (Play/Pause, Siguiente, Anterior) controlan Music Player y opcionalmente disparan REC en tu Osmo Action 6.",
+  },
+  music_player: {
+    how: "Reproductor de música FPV desde microSD (/Music) con cajón rápido flotante sobre el vídeo en vivo (Stick Abajo ×2 o Mantener 0,5 s), salida a auriculares Bluetooth (kb_headphones) o audio por cable USB-C sin interferencias 2.4 GHz, e incrustación sin pérdidas (lossless, sin recodificar vídeo) de la canción en tu grabación DVR del DJI O4.",
+    steps: [
+      "Copia canciones (.m4a, .mp3, .aac o .wav) en /Music (o /MUSIC / /Audio) de tu tarjeta microSD.",
+      "Sobre la vista de vuelo, pulsa Stick ABAJO ×2 veces rápidas (o mantén ABAJO 0,5 s) para desplegar el cajón flotante G3 Music sin pisar el menú rápido original de DJI (Abajo ×1): elige canción y pulsa OK para reproducir al instante.",
+      "Activa 'Embed Song in O4 DVR Video': al terminar de grabar con tu DJI O4, incrusta en segundo plano el tramo exacto que escuchabas en DJI_nnnn_MUSIC.MP4 (copia segura por defecto, o reemplazo atómico configurable).",
+      "En 'Headphone AVRCP Button' puedes mapear el botón Anterior (o Play/Pause en pausa) de tus auriculares Bluetooth para iniciar/parar la grabación de tu DJI Osmo Action 6 por BLE simultáneo.",
+    ],
+    controls: "Cajón rápido: ARRIBA/ABAJO elige canción · OK reproduce/pausa · DERECHA controles rápidos (Pausa, Siguiente, DVR Mix ON/OFF, Bluetooth, App completa) · BACK cierra. También controlable desde Gestos de Cabeza (Music Play/Pause y Music Next Track).",
+    note: "Los archivos .m4a, .mp3 y .aac se incrustan directamente dentro del .MP4/.MOV del DVR con copia directa del vídeo H.264/HEVC; los .wav generan un archivo sincronizado DJI_nnnn.WAV.",
+  },
 };
 
 const EN: Record<string, ModuleGuide> = {
@@ -259,6 +279,26 @@ const EN: Record<string, ModuleGuide> = {
       "Use for wireless Screen Cast, network debugging, and wireless casting.",
     ],
     controls: "Displays live IP address and link state right on the Console Home screen.",
+  },
+  kb_headphones: {
+    how: "Adds direct Bluetooth Classic A2DP audio & AVRCP button controls to DJI Goggles 3 for AirPods and Bluetooth earbuds (by Kristian-Buriasco, AGPL-3.0-or-later) — enhanced in G3 Fusion with simultaneous BLE coexistence so Osmo Action 6 REC commands work while headphones stay connected.",
+    steps: [
+      "Open More → G3 Fusion → Mods → Bluetooth Headphones and pick 'Add headphones' while your earbuds are in pairing mode.",
+      "Pair once: headphones auto-connect whenever Music Player starts or DJI's Album plays a clip with audio.",
+      "For 2.4 GHz RF flight safety, Bluetooth automatically shuts off when an O4 drone links.",
+    ],
+    controls: "Earbud Play/Pause/Next/Prev buttons control Music Player and can optionally trigger DJI Osmo Action 6 REC.",
+  },
+  music_player: {
+    how: "FPV microSD music player (/Music) with a floating Quick Music Drawer over live flight (Joystick Down ×2 or Hold 0.5 s), Bluetooth Headphones (kb_headphones) & zero-interference USB-C ALSA audio output, plus lossless O4 DVR MP4/MOV soundtrack embedding (zero video re-encoding).",
+    steps: [
+      "Copy .m4a, .mp3, .aac, or .wav songs into /Music (or /MUSIC / /Audio) on your microSD card.",
+      "Over live FPV, double-tap Joystick DOWN (or hold DOWN 0.5 s) to summon the translucent G3 Music Quick Drawer while preserving DJI's stock Down ×1 shortcut bar — pick a song and press OK to play immediately.",
+      "With 'Embed Song in O4 DVR Video' enabled, stopping DVR automatically muxes the exact played song segment into DJI_nnnn_MUSIC.MP4 off-thread (safe copy by default, or optional atomic in-place replace).",
+      "Optionally map your Bluetooth headphones' Prev (or Play/Pause when paused) button to start/stop your paired DJI Osmo Action 6 over simultaneous BLE.",
+    ],
+    controls: "Quick Drawer: UP/DOWN browse A–Z · OK play/pause · RIGHT quick actions (Pause, Next, DVR Mix, Bluetooth, Full App) · BACK dismiss. Also supports Head Gestures (Music Play/Pause & Next Track).",
+    note: ".m4a, .mp3 and .aac embed losslessly straight into the DVR .MP4/.MOV (bit-for-bit H.264/HEVC video copy); .wav tracks write a synchronized DJI_nnnn.WAV sidecar.",
   },
 };
 

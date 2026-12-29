@@ -1,0 +1,7 @@
+avrcp.c and avrcp.h come unchanged from the Jellyfin mod 0.1.0 by skermiebroTech
+(https://github.com/skermiebroTech/tinkerglass-mod-jellyfin), AGPL-3.0-or-later; see LICENSE.
+There is no other third-party code, and no third-party fonts or assets.
+
+It is built against the tinkerglass mod SDK, which is part of tinkerglass
+(AGPL-3.0-or-later; see NOTICE and LICENSE). At run time it uses libraries that are
+already on the goggles (libsbc.so, libAACdec.so); they are not included here.

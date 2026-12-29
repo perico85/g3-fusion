@@ -173,6 +173,69 @@ static int64_t now_ms(void)
 #define TG_BT_ATTACH_LOG  "/tmp/tg-osmo-hciattach.log"
 #define TG_BT_HCI_LOCK    "/tmp/tg-osmo-hci.lock"
 
+/* Query Linux kernel Bluetooth MGMT API to check/enable LE without bouncing an active A2DP link.
+ * Returns 1 if LE is confirmed active, 0 if unknown/MGMT unavailable (caller falls back to btmgmt). */
+static int hci_mgmt_ensure_le(int dev_id)
+{
+    int fd = socket(AF_BLUETOOTH, SOCK_RAW | SOCK_CLOEXEC, BTPROTO_HCI);
+    if (fd < 0) return 0;
+    struct sockaddr_hci a;
+    memset(&a, 0, sizeof a);
+    a.hci_family = AF_BLUETOOTH;
+    a.hci_dev = 0xFFFFu;        /* HCI_DEV_NONE */
+    a.hci_channel = 3u;         /* HCI_CHANNEL_CONTROL */
+    if (bind(fd, (struct sockaddr *)&a, sizeof a) < 0) {
+        close(fd);
+        return 0;
+    }
+
+    /* MGMT_OP_READ_INFO (0x0004) */
+    uint8_t req[7] = { 0x04, 0x00, (uint8_t)(dev_id & 0xFF), (uint8_t)(dev_id >> 8), 0x00, 0x00, 0x00 };
+    if (write(fd, req, 6) != 6) { close(fd); return 0; }
+
+    int le_on = -1;
+    int64_t end = now_ms() + 1200;
+    while (now_ms() < end) {
+        struct pollfd p = { fd, POLLIN, 0 };
+        if (poll(&p, 1, 200) <= 0) break;
+        uint8_t b[512];
+        ssize_t n = read(fd, b, sizeof b);
+        if (n < 9) continue;
+        uint16_t ev = (uint16_t)(b[0] | ((uint16_t)b[1] << 8));
+        uint16_t op = (uint16_t)(b[6] | ((uint16_t)b[7] << 8));
+        if (ev == 0x0001 && op == 0x0004 && b[8] == 0 && n >= 26) {
+            uint32_t cur = (uint32_t)b[22] | ((uint32_t)b[23] << 8) |
+                           ((uint32_t)b[24] << 16) | ((uint32_t)b[25] << 24);
+            le_on = (cur & (1u << 9)) ? 1 : 0; /* MGMT_SETTING_LE */
+            break;
+        }
+        if ((ev == 0x0001 || ev == 0x0002) && op == 0x0004) break;
+    }
+
+    if (le_on == 1) { close(fd); return 1; } /* Already enabled — zero A2DP disruption */
+
+    if (le_on == 0) {
+        /* MGMT_OP_SET_LE (0x000D), val = 1 */
+        req[0] = 0x0D; req[1] = 0x00; req[4] = 0x01; req[5] = 0x00; req[6] = 0x01;
+        if (write(fd, req, 7) == 7) {
+            end = now_ms() + 1500;
+            while (now_ms() < end) {
+                struct pollfd p = { fd, POLLIN, 0 };
+                if (poll(&p, 1, 200) <= 0) break;
+                uint8_t b[256];
+                ssize_t n = read(fd, b, sizeof b);
+                if (n < 9) continue;
+                uint16_t ev = (uint16_t)(b[0] | ((uint16_t)b[1] << 8));
+                uint16_t op = (uint16_t)(b[6] | ((uint16_t)b[7] << 8));
+                if (ev == 0x0001 && op == 0x000D && b[8] == 0) { le_on = 1; break; }
+                if ((ev == 0x0001 || ev == 0x0002) && op == 0x000D) break;
+            }
+        }
+    }
+    close(fd);
+    return le_on == 1 ? 1 : 0;
+}
+
 static void run_btmgmt_le_on(void)
 {
     pid_t pid = fork();
@@ -327,7 +390,9 @@ static int hci_check_and_up(int dev_id, int auto_up, uint8_t local_mac_be[6], in
         for (int i = 0; i < 6; i++) local_mac_be[i] = di.bdaddr.b[5 - i];
     }
     close(fd);
-    if (auto_up && (di.flags & HCI_FLAG_UP)) run_btmgmt_le_on();
+    if (auto_up && (di.flags & HCI_FLAG_UP)) {
+        if (!hci_mgmt_ensure_le(dev_id)) run_btmgmt_le_on();
+    }
     return 0;
 }
 

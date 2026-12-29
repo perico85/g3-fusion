@@ -28,6 +28,8 @@ enum hg_action {
     HG_ACT_REALVIEW,
     HG_ACT_CONSOLE,
     HG_ACT_OSMO_REC,
+    HG_ACT_MUSIC_PLAY,
+    HG_ACT_MUSIC_NEXT,
     HG_ACT_COUNT
 };
 
@@ -118,30 +120,36 @@ static inline int hg_parse_action(const char *s) {
     if (!strcmp(s, "Real View")) return HG_ACT_REALVIEW;
     if (!strcmp(s, "Open Console")) return HG_ACT_CONSOLE;
     if (!strcmp(s, "Osmo Action 6 REC")) return HG_ACT_OSMO_REC;
+    if (!strcmp(s, "Music Play/Pause")) return HG_ACT_MUSIC_PLAY;
+    if (!strcmp(s, "Music Next Track")) return HG_ACT_MUSIC_NEXT;
     return HG_ACT_OFF;
 }
 
 static inline const char *hg_action_name(int act) {
     switch (act) {
-    case HG_ACT_HUD:      return "Telemetry HUD";
-    case HG_ACT_RECORD:   return "Toggle Record";
-    case HG_ACT_MUTE:     return "Quick Mute";
-    case HG_ACT_REALVIEW: return "Real View";
-    case HG_ACT_CONSOLE:  return "Open Console";
-    case HG_ACT_OSMO_REC: return "Osmo Action 6 REC";
-    default:              return "Off";
+    case HG_ACT_HUD:        return "Telemetry HUD";
+    case HG_ACT_RECORD:     return "Toggle Record";
+    case HG_ACT_MUTE:       return "Quick Mute";
+    case HG_ACT_REALVIEW:   return "Real View";
+    case HG_ACT_CONSOLE:    return "Open Console";
+    case HG_ACT_OSMO_REC:   return "Osmo Action 6 REC";
+    case HG_ACT_MUSIC_PLAY: return "Music Play/Pause";
+    case HG_ACT_MUSIC_NEXT: return "Music Next Track";
+    default:                return "Off";
     }
 }
 
 static inline const char *hg_action_short(int act) {
     switch (act) {
-    case HG_ACT_HUD:      return "HUD";
-    case HG_ACT_RECORD:   return "REC";
-    case HG_ACT_MUTE:     return "MUTE";
-    case HG_ACT_REALVIEW: return "VIEW";
-    case HG_ACT_CONSOLE:  return "MENU";
-    case HG_ACT_OSMO_REC: return "OSMO";
-    default:              return "OFF";
+    case HG_ACT_HUD:        return "HUD";
+    case HG_ACT_RECORD:     return "REC";
+    case HG_ACT_MUTE:       return "MUTE";
+    case HG_ACT_REALVIEW:   return "VIEW";
+    case HG_ACT_CONSOLE:    return "MENU";
+    case HG_ACT_OSMO_REC:   return "OSMO";
+    case HG_ACT_MUSIC_PLAY: return "PLAY";
+    case HG_ACT_MUSIC_NEXT: return "NEXT";
+    default:                return "OFF";
     }
 }
 

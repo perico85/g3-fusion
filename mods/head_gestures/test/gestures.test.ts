@@ -20,7 +20,7 @@ test("head_gestures manifest schema, platforms, requires, and config bounds stay
   assert.ok(manifest.requires?.["core.hub"]);
   assert.ok(manifest.requires?.["core.display"]);
 
-  const actions = ["Off", "Telemetry HUD", "Toggle Record", "Quick Mute", "Real View", "Open Console", "Osmo Action 6 REC"];
+  const actions = ["Off", "Telemetry HUD", "Toggle Record", "Quick Mute", "Real View", "Open Console", "Osmo Action 6 REC", "Music Play/Pause", "Music Next Track"];
   assert.deepEqual(manifest.config.left_action.options, actions);
   assert.deepEqual(manifest.config.right_action.options, actions);
   assert.deepEqual(manifest.config.nod_action.options, actions);

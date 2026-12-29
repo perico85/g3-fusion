@@ -11,7 +11,7 @@
   import { getModuleGuide } from "#web/module-guides.ts";
   import { BUNDLES, HAS_CAST_APK, HAS_DESKTOP_LINUX, HAS_DESKTOP_WIN, HAS_RAVEN_ZIP } from "#web/site.ts";
 
-  const FEATURED_OPEN = new Set(["pcdisplay", "analog", "cinema_player", "cockpit_launcher"]);
+  const FEATURED_OPEN = new Set(["music_player", "osmo_action", "pcdisplay", "analog", "cockpit_launcher"]);
 
   let loading = $state(true);
   let loadError = $state("");
