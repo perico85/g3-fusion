@@ -14,6 +14,7 @@ const MOD_ICONS = new Map<string, IconName>([
   ["sounds", "bolt"],
   ["osd_fonts", "type"],
   ["analog", "radio"],
+  ["fpvos", "radio"],
   ["twotoz_analog", "radio"],
   ["network", "wifi"],
   ["screencast", "cast"],

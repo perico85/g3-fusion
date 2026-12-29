@@ -1,0 +1,20 @@
+tinkerglass-mod-fpvos does not bundle proprietary binaries.
+
+Open-source references and derived components:
+- tinkerglass SDK & mod template (AGPL-3.0-or-later) — https://github.com/tinkerglass-org/tinkerglass
+- apoorv1in/fpvDROID AR8030 PHY, LDPC, video stream & OSD (GPL-2.0-or-later) — https://github.com/apoorv1in/fpvDROID
+- gehee/Open8030 wireless protocol documentation (MIT) — https://github.com/gehee/Open8030
+- gehee/fpvOS ground/air architecture; its tones; its name and look in assets/icon.rgba, assets/tile.rgba and docs/images/logo.svg (GPL-3.0) — https://github.com/gehee/fpvOS
+- E420Z/Dji-N3-G3-ceva-x-dsp-sdk-asm-dsm CEVA-X ISA/VPU/DMA reference & tooling (AGPL-3.0) — https://github.com/E420Z/Dji-N3-G3-ceva-x-dsp-sdk-asm-dsm
+- tinkerglass-org/tinkerglass-mod-analog session, Select Aircraft row and its picture, recording & reception HUD (its renderer by yi5, AnalG3N) (AGPL-3.0-or-later) — https://github.com/tinkerglass-org/tinkerglass-mod-analog
+- fpvdangy/dji-goggles-3-dangy-ofdm the times of finished recordings, after the Analog mod (AGPL-3.0-or-later) — https://github.com/fpvdangy/dji-goggles-3-dangy-ofdm
+- earlynerd/tinkerglass-mod-open-ofdm Select Aircraft row, recording & clip polling (AGPL-3.0-or-later) — https://github.com/earlynerd/tinkerglass-mod-open-ofdm
+
+G3 Fusion packaging note:
+- assets/fpvos_ap.bin, assets/fpvos_l1c_standalone.bin, and assets/fpvos_cp.bin are
+  verbatim unmodified Cortex-M7 bare-metal radio images extracted from the official
+  SLSA-attested bkleiner/tinkerglass-mod-fpvos v0.1.0 release archive
+  (SHA-256: de919d5763e3f332a5f9a6983987b1aef7a0e74f5c09d7ea109b74073b228807).
+- G3 Fusion additions (include/fpvos_g3_logic.h, fpvos_quickbar.c, Quick Bar key hook
+  in preload/guard.c, 1 Hz CSV RF logger in service/fpvos_hud.c) are licensed under
+  AGPL-3.0-or-later and leave all Sparrow2 CEVA-XC / Cortex-M7 RF firmware untouched.

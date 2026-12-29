@@ -18,7 +18,7 @@ const logicHeader = readFileSync(join(modDir, "launcher_logic.h"), "utf8");
 test("cockpit_launcher manifest is valid schema 3 beta for zv902", () => {
   assert.equal(manifest.schema, 3);
   assert.equal(manifest.id, "cockpit_launcher");
-  assert.equal(manifest.version, "0.1.5");
+  assert.equal(manifest.version, "0.1.6");
   assert.equal(manifest.maturity, "beta");
   assert.equal(manifest.default, false);
   assert.deepEqual(manifest.platforms, { zv902: "1.0.1600" });

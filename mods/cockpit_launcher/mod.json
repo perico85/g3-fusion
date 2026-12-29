@@ -3,7 +3,7 @@
   "sdk": "^1.6.0",
   "id": "cockpit_launcher",
   "name": "G3 Boot Launcher",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "summary": "Console-style boot launcher over DJI's UI with live Theme/Wallpaper/Sound/OSD Font switcher, Lap Timer, Checklist, 5.8 GHz Spectrum & DVR Browser.",
   "description": "Opens a full-screen (or overlay card) cockpit dashboard automatically when DJI Goggles 3 finish booting — keeping DJI's underlying firmware active for cooling, battery, OLED safety, and O4 link. Jump straight into Digital O4/O3 flight view (or press BACK anytime), Analog FPV, PC Display, Screen Cast, ELRS Backpack, or Head Gestures. Includes a unified Personalize tab to change all 14 UI Themes, widget shapes, 10 OLED Wallpapers, 9 Sound packs, 5 Boot Chimes, Buzzer volume, and 12 HD Betaflight/INAV OSD fonts live right from the goggles — plus built-in FPV Lap Timer, Pre-Flight Checklist, 5.8 GHz Analog Scan Spectrum reader, MicroSD DVR Browser, and live thermal/battery dashboard.",
   "authors": [

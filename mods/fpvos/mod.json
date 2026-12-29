@@ -1,0 +1,396 @@
+{
+  "$schema": "https://tinkerglass.org/contract/mod.schema.json",
+  "schema": 3,
+  "platforms": {
+    "zv902": "1.0.1600"
+  },
+  "sdk": "^1.0.0",
+  "id": "fpvos",
+  "name": "fpvOS (BetaFPV P1)",
+  "version": "0.1.1",
+  "summary": "Receive fpvOS / Open8030 digital HD video (BetaFPV P1, Caddx Ascent) on Goggles 3 + Quick Bar, P1 presets & CSV RF log.",
+  "description": "Digital FPV receiver for fpvOS / Open8030 air units (BETAFPV P1, Caddx Ascent) on DJI Goggles 3's Sparrow2 DSP (unmodified bkleiner v0.1.0 RF firmware) plus G3 Fusion's Joystick-UP Quick Bar, 1-click BetaFPV P1 presets, and 1 Hz microSD RF CSV logger (/G3FUSION/FPVOS_*.CSV).",
+  "authors": [
+    {
+      "name": "Benedikt Kleiner",
+      "github": "https://github.com/bkleiner"
+    },
+    {
+      "name": "G3 Fusion"
+    }
+  ],
+  "license": "AGPL-3.0-or-later",
+  "maturity": "beta",
+  "default": false,
+  "requires": {
+    "core.menu": "^1.0.0",
+    "core.display": "^1.0.0"
+  },
+  "capabilities": [
+    "loads fpvOS/Open8030 radio firmware in volatile Sparrow2 RAM during a session and restores stock DJI firmware on exit or crash",
+    "transmits 5.8 GHz uplink replies during a session (refuses if O4 is armed, Analog or OpenOFDM holds the radio)",
+    "adds FPVOS to Select Aircraft, shows air unit HD OSD, bitrate & reception HUD, and records to microSD (with true frame timestamps)",
+    "configures air unit channel, power, video mode, camera & Refresh Sync live from the goggles (saved per air unit)",
+    "opens a floating Quick Bar on Joystick UP for BetaFPV P1 presets, channel, power, bandwidth & EV, and writes 1 Hz RF CSV logs to /G3FUSION/"
+  ],
+  "assets": [
+    "assets/fpvos_ap.bin",
+    "assets/fpvos_l1c_standalone.bin",
+    "assets/fpvos_cp.bin",
+    "assets/fpvos_dsp_boot.bin",
+    "assets/fpvos_dsp.bin",
+    "assets/fpvos_burst_boot.bin",
+    "assets/fpvos_burst1.bin",
+    "assets/fpvos_burst2.bin",
+    "assets/fpvos_burst4.bin",
+    "assets/icon.rgba",
+    "assets/tile.rgba"
+  ],
+  "build": {
+    "preload": {
+      "src": [
+        "preload/fpvos_preload.c",
+        "preload/aircraft.c",
+        "preload/beep.c",
+        "preload/clip_poll.c",
+        "preload/guard.c",
+        "preload/osd_feed.c",
+        "preload/movtime.c",
+        "preload/rec_times.c",
+        "preload/record.c",
+        "preload/stock_osd.c"
+      ],
+      "include": [
+        "include",
+        "gen"
+      ]
+    },
+    "bins": {
+      "channels": {
+        "src": [
+          "channels.c"
+        ],
+        "include": [
+          "include",
+          "gen"
+        ],
+        "use": [
+          "ui"
+        ]
+      },
+      "fpvos_quickbar": {
+        "src": [
+          "fpvos_quickbar.c"
+        ],
+        "include": [
+          "include",
+          "gen"
+        ],
+        "use": [
+          "ui"
+        ]
+      },
+      "fpvos_view": {
+        "cflags": ["-O3", "-mcpu=cortex-a55", "-Wl,--export-dynamic-symbol=debug_hub_*"],
+        "src": [
+          "service/fpvos_view.c",
+          "service/open8030_mac.c",
+          "service/open8030_dev.c",
+          "service/ar8030_ldpc.c",
+          "service/ar8030_stream.c",
+          "service/ar8030_osd.c",
+          "service/ar8030_dsp_rx.c",
+          "service/ar8030_burst.c",
+          "service/ar8030_rx_wide.c",
+          "service/ar8030_tx.c",
+          "service/fpvos_rx.c",
+          "service/s2_loader.c",
+          "service/video_out.c",
+          "service/video_dec.c",
+          "service/fpvos_enlarge.c",
+          "service/panel_out.c",
+          "service/fpvos_reply.c",
+          "service/fpvos_cmd_txcal.c",
+          "service/fpvos_tx_cal.c",
+          "service/fpvos_join.c",
+          "service/fpvos_session.c",
+          "service/fpvos_osd_link.c",
+          "service/fpvos_hud.c"
+        ],
+        "include": [
+          "include",
+          "gen"
+        ],
+        "libs": [
+          "dl",
+          "m"
+        ]
+      }
+    }
+  },
+  "config": {
+    "max_bandwidth": {
+      "type": "enum",
+      "label": "Max bandwidth",
+      "default": "20 MHz",
+      "options": ["5 MHz", "10 MHz", "20 MHz", "40 MHz"],
+      "live": true,
+      "help": "The link starts at 5 MHz and goes wider by itself while the signal is strong enough, up to this. Wider carries more video and reaches less far. 40 MHz takes a strong signal and Open8030 on the air unit; the picture is gone for a moment at each change to or from it."
+    },
+    "low_power": {
+      "type": "bool",
+      "label": "Low power while disarmed",
+      "default": true,
+      "live": true,
+      "help": "The air unit sends at 25 mW until the flight controller is armed, which keeps it cooler. The air unit remembers this. Disarmed and too hot it does so in any case. Recording by itself from arming to disarming needs this on: it is how the goggles know."
+    },
+    "max_mcs": {
+      "type": "enum",
+      "label": "Max MCS",
+      "default": "No limit",
+      "options": ["No limit", "MCS 8", "MCS 6", "MCS 5", "MCS 3", "MCS 0"],
+      "live": true,
+      "help": "The highest rate the link may use. A lower one reaches further and carries less video. Below MCS 8 the link does not go to 40 MHz."
+    },
+    "link_profile": {
+      "type": "enum",
+      "label": "Link profile",
+      "default": "Balanced",
+      "options": ["Low latency", "Balanced", "Quality"],
+      "live": true,
+      "help": "Low latency leaves a rate at the first loss and waits 10 s or more before it tries that one again. Quality puts up with a little more loss before it goes down, and is the only one that uses MCS 10 at 40 MHz."
+    },
+    "max_bitrate": {
+      "type": "enum",
+      "label": "Max bitrate",
+      "default": "No limit",
+      "options": ["No limit", "6 Mbps", "8 Mbps", "10 Mbps", "12 Mbps", "15 Mbps", "18 Mbps", "20 Mbps", "22 Mbps", "25 Mbps", "30 Mbps", "35 Mbps", "40 Mbps"],
+      "live": true,
+      "help": "The most video the air unit makes, also when the link could carry more."
+    },
+    "strips": {
+      "type": "enum",
+      "label": "Strips (experimental)",
+      "default": "Off",
+      "options": ["Off", "2", "3", "4"],
+      "live": true,
+      "help": "Each picture is sent as strips of rows, the top one sooner: some 5 ms less delay with 2, about 1 ms less again with 3. Experimental: the goggles' decoder driver has crashed with this once and restarted them, and in flight that would leave you without a picture until they are back. After a try that did not end well it stays off until another number is chosen. Air units without strips send whole pictures."
+    },
+    "refresh_sync": {
+      "type": "bool",
+      "label": "Refresh Sync",
+      "default": true,
+      "live": true,
+      "help": "The air unit takes its pictures in step with the screen, so they wait less for it. For video modes with 50 or 100 pictures a second, and air units that can do it."
+    },
+    "video_strategy": {
+      "type": "enum",
+      "label": "Video strategy",
+      "default": "Race",
+      "options": ["Race", "Wing"],
+      "live": true,
+      "help": "Wing lets the air unit go down to its slowest rate, MCS -1, which reaches furthest. Race stops one above it."
+    },
+    "max_exposure": {
+      "type": "enum",
+      "label": "Max exposure",
+      "default": "No limit",
+      "options": ["No limit", "1 ms", "2 ms", "3 ms", "4 ms", "5 ms", "6 ms", "8 ms", "10 ms"],
+      "live": true,
+      "help": "The longest exposure of a picture. Shorter ones are sharper in motion and darker at dusk."
+    },
+    "anti_flicker": {
+      "type": "enum",
+      "label": "Anti-flicker",
+      "default": "Off",
+      "options": ["Off", "50 Hz", "60 Hz"],
+      "live": true,
+      "help": "Against stripes under lamps: the frequency of the mains."
+    },
+    "ev": {
+      "type": "enum",
+      "label": "Exposure (EV)",
+      "default": "0",
+      "options": ["-1.0", "-0.7", "-0.3", "0", "+0.3", "+0.7", "+1.0"],
+      "live": true,
+      "help": "Brighter or darker than the camera would choose. What its camera does not have is left out."
+    },
+    "white_balance": {
+      "type": "enum",
+      "label": "White balance",
+      "default": "Auto",
+      "options": ["Auto", "Temperature", "Lock current"],
+      "live": true,
+      "help": "Lock current keeps the colours as they are at that moment."
+    },
+    "wb_kelvin": {
+      "type": "int",
+      "label": "White balance temperature",
+      "default": 5500,
+      "min": 4000,
+      "max": 7000,
+      "step": 100,
+      "unit": " K",
+      "live": true,
+      "when": { "white_balance": "Temperature" }
+    },
+    "saturation": {
+      "type": "enum",
+      "label": "Saturation",
+      "default": "Auto",
+      "options": ["Auto", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+      "live": true,
+      "help": "10 is the most."
+    },
+    "contrast": {
+      "type": "enum",
+      "label": "Contrast",
+      "default": "Auto",
+      "options": ["Auto", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+      "live": true,
+      "help": "10 is the most."
+    },
+    "sharpness": {
+      "type": "enum",
+      "label": "Sharpness",
+      "default": "Auto",
+      "options": ["Auto", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
+      "live": true,
+      "help": "10 is the most."
+    },
+    "noise_reduction": {
+      "type": "enum",
+      "label": "Noise reduction (3D)",
+      "default": "Auto",
+      "options": ["Off", "Low", "Medium", "High", "Auto"],
+      "live": true,
+      "help": "High smears fast motion."
+    },
+    "rotate": {
+      "type": "enum",
+      "label": "Rotate",
+      "default": "Off",
+      "options": ["Off", "180 degrees"],
+      "live": true,
+      "help": "For a camera mounted upside down. The video stops for a moment when it is sent."
+    },
+    "scene": {
+      "type": "enum",
+      "label": "Scene",
+      "default": "Race",
+      "options": ["Race", "Standard"],
+      "live": true,
+      "help": "The P1 does not have this."
+    },
+    "focus": {
+      "type": "enum",
+      "label": "Focus mode",
+      "default": "Auto",
+      "options": ["Auto", "On", "Off"],
+      "live": true,
+      "help": "More of the bitrate for the middle of the picture."
+    },
+    "hud_side": {
+      "type": "enum",
+      "label": "Reception HUD",
+      "default": "Center",
+      "options": ["Center", "Right", "Left", "Off"],
+      "live": true,
+      "help": "Antennas, channel, signal level and goggles battery. Green, amber and red say how much gets lost. Center draws a slim single-row strip at the top or bottom edge, Right and Left a compact one at that side. Hides under DJI's menus, takes no button, and is in recordings."
+    },
+    "hud_vpos": {
+      "type": "enum",
+      "label": "HUD position",
+      "default": "Top",
+      "options": ["Top", "Middle", "Bottom"],
+      "live": true,
+      "help": "Top, Middle or Bottom with Left and Right. With Center: the bottom edge with Bottom, else the top."
+    },
+    "hud_size": {
+      "type": "enum",
+      "label": "HUD size",
+      "default": "Medium",
+      "options": ["Small", "Medium", "Large", "Extra large"],
+      "live": true,
+      "help": "The reception HUD's size."
+    },
+    "tones": {
+      "type": "bool",
+      "label": "Tones",
+      "default": true,
+      "live": true,
+      "help": "The goggles beep during a session: once when a recording starts, twice when it ends, three times when it fails or stops by itself, a long one when an air unit was paired, and when the flight controller's OSD says that the aircraft's battery is low (once) or critical (three times). The goggles' own battery warning is DJI's and stays."
+    },
+    "csv_log": {
+      "type": "bool",
+      "label": "RF telemetry CSV log",
+      "default": true,
+      "live": true,
+      "help": "Write 1 Hz link telemetry (4-antenna dBm, MCS, bandwidth MHz, quality %, battery) to /G3FUSION/FPVOS_*.CSV on the microSD card."
+    }
+  },
+  "menu": [
+    {
+      "label": "fpvOS",
+      "subtitle": "Channel of the air unit",
+      "icon": "assets/icon.rgba",
+      "run": "channels",
+      "page_label": "Channels",
+      "priority": 210
+    },
+    {
+      "label": "Pair fpvOS",
+      "subtitle": "Choose this, then press the air unit's pairing button",
+      "icon": "assets/icon.rgba",
+      "run": "channels",
+      "args": ["--pair"],
+      "page_label": "Pair",
+      "priority": 211
+    },
+    {
+      "label": "fpvOS air unit power",
+      "subtitle": "What the air unit may send with when armed",
+      "icon": "assets/icon.rgba",
+      "run": "channels",
+      "args": ["--power"],
+      "page_label": "Air unit power",
+      "priority": 212
+    },
+    {
+      "label": "fpvOS video mode",
+      "subtitle": "Size and rate of the air unit's picture",
+      "icon": "assets/icon.rgba",
+      "run": "channels",
+      "args": ["--video"],
+      "page_label": "Video mode",
+      "priority": 213
+    },
+    {
+      "label": "fpvOS Quick Bar",
+      "run": "fpvos_quickbar",
+      "priority": 214,
+      "hidden": true
+    }
+  ],
+  "home": {
+    "order": 26,
+    "glyph": "picture",
+    "idle": "Off",
+    "hint": "In Select Aircraft, pick FPVOS",
+    "card": true,
+    "footer": "fpvOS",
+    "pills": [
+      "picture"
+    ],
+    "logs": [
+      {
+        "label": "fpvOS",
+        "file": "fpvos.log"
+      }
+    ]
+  },
+  "links": {
+    "source": "https://github.com/bkleiner/tinkerglass-mod-fpvos",
+    "issues": "https://github.com/bkleiner/tinkerglass-mod-fpvos/issues"
+  }
+}

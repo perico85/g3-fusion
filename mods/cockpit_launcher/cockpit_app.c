@@ -128,7 +128,7 @@ static char g_analog_scan[256];
 static char g_analog_conf[256];
 
 static struct {
-    int analog, raven, pcdisplay, cinema, screencast, backpack, head_gestures, osmo_action, music_player, kb_headphones, network;
+    int analog, fpvos, raven, pcdisplay, cinema, screencast, backpack, head_gestures, osmo_action, music_player, kb_headphones, network;
     int themes, background, sounds, osd_fonts;
 } g_has;
 
@@ -154,6 +154,7 @@ static void init_env(void) {
     tgc_path(g_analog_conf, sizeof g_analog_conf, ANALOG_CONF);
 
     g_has.analog        = mod_installed("analog");
+    g_has.fpvos         = mod_installed("fpvos");
     g_has.raven         = mod_installed("twotoz_analog");
     g_has.pcdisplay     = mod_installed("pcdisplay");
     g_has.cinema        = mod_installed("cinema_player");
@@ -478,6 +479,18 @@ static void build_launch_tab(const hw_t *hw, const pers_t *pers) {
             .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_GREY,
         }, (row_meta){ ACT_TOGGLE_MOD, 0, "backpack" });
     }
+    if (g_has.fpvos) {
+        char sv[48] = "Ready";
+        int tn = live_mod_status("fpvos", sv, sizeof sv);
+        add_row((tg_ui_item){
+            .label = "fpvOS (BetaFPV P1)",
+            .detail = "Direct 5.8 GHz digital HD receiver (720p100 / 1080p60) + Quick Bar & CSV log",
+            .value = (tn >= 0 && sv[0]) ? strf("%s", sv) : "Ready",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_SIGNAL,
+            .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_BLUE,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "fpvos" });
+    }
     if (g_has.head_gestures) {
         char sv[48] = "Off";
         int tn = live_mod_status("head_gestures", sv, sizeof sv);
@@ -696,6 +709,18 @@ static void build_personalize_tab(const pers_t *p) {
             .icon = TG_ICON_DEVICES,
             .dot = tn >= 0 ? tone_dot(tn) : (mac[0] ? TG_UI_DOT_GREEN : TG_UI_DOT_GREY),
         }, (row_meta){ ACT_LAUNCH_MOD, 0, "osmo_action" });
+    }
+    if (g_has.fpvos) {
+        char sv[48] = "Ready";
+        int tn = live_mod_status("fpvos", sv, sizeof sv);
+        add_row((tg_ui_item){
+            .label = "fpvOS (BetaFPV P1)",
+            .detail = "Direct 5.8 GHz digital HD receiver (720p100 / 1080p60) + Quick Bar & CSV log",
+            .value = (tn >= 0 && sv[0]) ? strf("%s", sv) : "Ready",
+            .kind = TG_ITEM_SUBMENU,
+            .icon = TG_ICON_SIGNAL,
+            .dot = tn >= 0 ? tone_dot(tn) : TG_UI_DOT_BLUE,
+        }, (row_meta){ ACT_LAUNCH_MOD, 0, "fpvos" });
     }
     if (g_has.head_gestures) {
         add_row((tg_ui_item){ .label = "HEAD GESTURES (100 HZ IMU)", .kind = TG_ITEM_HEADER }, (row_meta){ ACT_NONE, 0, NULL });

@@ -3,7 +3,7 @@
   "sdk": "^1.6.0",
   "id": "music_player",
   "name": "Music Player & DVR Soundtrack",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "summary": "Quick-drawer FPV music player for Bluetooth headphones & USB-C audio with lossless O4 DVR MP4 soundtrack embedding and headphone-button Osmo Action 6 REC trigger.",
   "description": "Plays your microSD /Music tracks (.m4a, .mp3, .wav, .aac, sorted alphabetically) directly on DJI Goggles 3 through Bluetooth Headphones (kb_headphones v0.6.1 sound.sock with AVRCP controls) or zero-interference USB-C Audio DACs, and can automatically embed the exact song segment you were listening to straight into your DJI O4 / goggles DVR .MP4/.MOV recording with zero video re-encoding (saving a safe DJI_nnnn_MUSIC.MP4 copy by default, or optionally replacing the original atomically). Double-tap Joystick DOWN (or hold DOWN for 0.5 s) over the live FPV view to summon the translucent floating Quick Music Drawer without interfering with DJI's stock Down x1 shortcut bar — pick a song and press OK to play immediately. Optionally map your Bluetooth headphones' Prev or Play/Pause button to trigger your paired DJI Osmo Action 6 REC hands-free while listening to music.",
   "authors": [

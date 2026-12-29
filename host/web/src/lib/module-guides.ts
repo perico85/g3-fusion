@@ -143,7 +143,7 @@ const ES: Record<string, ModuleGuide> = {
     controls: "Los botones físicos de los auriculares (Play/Pause, Siguiente, Anterior) controlan Music Player y opcionalmente disparan REC en tu Osmo Action 6.",
   },
   music_player: {
-    how: "Reproductor de música FPV desde microSD (/Music) con cajón rápido flotante sobre el vídeo en vivo (Stick Abajo ×2 o Mantener 0,5 s), salida a auriculares Bluetooth (kb_headphones) o audio por cable USB-C sin interferencias 2.4 GHz, e incrustación sin pérdidas (lossless, sin recodificar vídeo) de la canción en tu grabación DVR del DJI O4.",
+    how: "Reproductor de música FPV desde microSD (/Music) con cajón rápido flotante sobre el vídeo en vivo (Stick Abajo ×2 o Mantener 0,5 s), salida a auriculares Bluetooth (kb_headphones) o audio por cable USB-C sin interferencias 2.4 GHz, e incrustación sin pérdidas (lossless, sin recodificar vídeo) de la canción en tu grabación DVR del DJI O4 o BetaFPV P1 (fpvOS).",
     steps: [
       "Copia canciones (.m4a, .mp3, .aac o .wav) en /Music (o /MUSIC / /Audio) de tu tarjeta microSD.",
       "Sobre la vista de vuelo, pulsa Stick ABAJO ×2 veces rápidas (o mantén ABAJO 0,5 s) para desplegar el cajón flotante G3 Music sin pisar el menú rápido original de DJI (Abajo ×1): elige canción y pulsa OK para reproducir al instante.",
@@ -152,6 +152,17 @@ const ES: Record<string, ModuleGuide> = {
     ],
     controls: "Cajón rápido: ARRIBA/ABAJO elige canción · OK reproduce/pausa · DERECHA controles rápidos (Pausa, Siguiente, DVR Mix ON/OFF, Bluetooth, App completa) · BACK cierra. También controlable desde Gestos de Cabeza (Music Play/Pause y Music Next Track).",
     note: "Los archivos .m4a, .mp3 y .aac se incrustan directamente dentro del .MP4/.MOV del DVR con copia directa del vídeo H.264/HEVC; los .wav generan un archivo sincronizado DJI_nnnn.WAV.",
+  },
+  fpvos: {
+    how: "Receptor digital HD 5.8 GHz nativo para unidades aéreas fpvOS / Open8030 (BetaFPV P1, Caddx Ascent) usando directamente el DSP Sparrow2 y las 4 antenas internas de tus DJI Goggles 3 (firmware RF bare-metal oficial v0.1.0 de Benedikt Kleiner sin modificar, cero VRX externo y cero cables) — mejorado en G3 Fusion con Quick Bar flotante en vuelo, perfiles 1-clic para BetaFPV P1 y registrador CSV RF en microSD.",
+    steps: [
+      "Flashea el firmware open-source fpvOS (github.com/gehee/fpvOS) en tu BetaFPV P1 Air Unit (no hace falta comprar el receptor P1 VRX).",
+      "En las Goggles 3 abre Más → G3 Fusion → Mods → fpvOS → Pair y pulsa el botón de emparejamiento de la P1 (solo una vez).",
+      "Ve a Seleccionar Aeronave y elige FPVOS (al salir o apagar vuelve automáticamente el firmware stock DJI O4).",
+      "Pulsa Stick ARRIBA sobre el vídeo en directo para abrir la Quick Bar flotante de G3 Fusion: cambia en vivo entre perfiles P1 (Whoop 720p100 · 20 MHz, HD 1080p60, Max Range 10 MHz, Bench 25 mW), canal, potencia (25–200 mW), ancho de banda y EV.",
+    ],
+    controls: "Stick ARRIBA = Quick Bar flotante · DVR automático al armar/desarmar (compatible con Music Player para incrustar música) · CSV RF 1 Hz en /G3FUSION/FPVOS_*.CSV.",
+    note: "Early Alpha en radio: estable hasta 20 MHz (40 MHz es experimental con microcortes). Las gafas transmiten en 5.8 GHz durante la sesión (lleva siempre las 4 antenas puestas) y en banco usa ventilador en la P1 (deja activo Low power while disarmed 25 mW).",
   },
 };
 
@@ -299,6 +310,17 @@ const EN: Record<string, ModuleGuide> = {
     ],
     controls: "Quick Drawer: UP/DOWN browse A–Z · OK play/pause · RIGHT quick actions (Pause, Next, DVR Mix, Bluetooth, Full App) · BACK dismiss. Also supports Head Gestures (Music Play/Pause & Next Track).",
     note: ".m4a, .mp3 and .aac embed losslessly straight into the DVR .MP4/.MOV (bit-for-bit H.264/HEVC video copy); .wav tracks write a synchronized DJI_nnnn.WAV sidecar.",
+  },
+  fpvos: {
+    how: "Native 5.8 GHz digital HD receiver for fpvOS / Open8030 air units (BetaFPV P1, Caddx Ascent) running Benedikt Kleiner's unmodified v0.1.0 Sparrow2 DSP firmware directly on DJI Goggles 3's internal 4-antenna radio (zero external VRX, zero cables, up to 720p 100 fps / 1080p 60 fps HEVC + Betaflight HD OSD + microSD DVR) — enhanced in G3 Fusion with an in-flight Quick Bar, 1-click BetaFPV P1 presets, and a 1 Hz microSD RF CSV logger.",
+    steps: [
+      "Flash open-source fpvOS (github.com/gehee/fpvOS) onto your BetaFPV P1 Air Unit (no P1 VRX module required).",
+      "On Goggles 3 go to More → G3 Fusion → Mods → fpvOS → Pair and press the P1's pairing button (one-time setup).",
+      "In DJI's Select Aircraft menu choose FPVOS (leaving or power-cycling restores stock DJI O4 radio firmware automatically).",
+      "Push Joystick UP over live video to summon G3 Fusion's floating Quick Bar: switch 1-click BetaFPV P1 presets (Whoop 720p100, HD 1080p60, Max Range 10M, Bench 25 mW), channel, TX power (25–200 mW), bandwidth, and camera EV live.",
+    ],
+    controls: "Joystick UP = Floating Quick Bar · Auto DVR on arm/disarm (compatible with Music Player soundtrack muxing) · 1 Hz RF CSV logs in /G3FUSION/FPVOS_*.CSV.",
+    note: "Early Alpha RF: solid up to 20 MHz (40 MHz is experimental). Goggles transmit on 5.8 GHz during a session (keep all antennas attached); use a desk fan when configuring the P1 on the bench.",
   },
 };
 

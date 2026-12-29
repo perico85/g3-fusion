@@ -162,6 +162,16 @@ static int analog_active(void) {
     return held;
 }
 
+static int fpvos_active(void) {
+    char p[256];
+    snprintf(p, sizeof p, "%s/fpvos/view.lock", TG_PATH_RUN);
+    int fd = open(p, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    int held = flock(fd, LOCK_SH | LOCK_NB) != 0;
+    close(fd);
+    return held;
+}
+
 static int rec_active(void) {
     void *rm = D.rec_instance ? *D.rec_instance : NULL;
     if (!rm || !D.rec_state) return 0;
@@ -226,10 +236,11 @@ static void toggle_realview(void) {
         return;
     }
     int open_now = vst_active();
-    /* Closing Real View is always safe; opening is blocked while armed or in Analog mode. */
-    if (!open_now && (__atomic_load_n(&g_armed, __ATOMIC_RELAXED) || analog_active())) {
+    /* Closing Real View is always safe; opening is blocked while armed or in Analog/fpvOS mode. */
+    if (!open_now && (__atomic_load_n(&g_armed, __ATOMIC_RELAXED) || analog_active() || fpvos_active())) {
         TG_LOG(H, TG_INFO, "gesture: Real View blocked (%s)",
-               __atomic_load_n(&g_armed, __ATOMIC_RELAXED) ? "aircraft armed" : "analog active");
+               __atomic_load_n(&g_armed, __ATOMIC_RELAXED) ? "aircraft armed" :
+               analog_active() ? "analog active" : "fpvOS active");
         g_vst_ok = 0;
         g_vst_open = 0;
         g_vst_seq++;

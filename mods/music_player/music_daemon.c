@@ -381,7 +381,13 @@ static void *dvr_mux_worker(void *arg)
             struct stat st1, st2;
             if (stat(video_path, &st1) == 0 && st1.st_size > 16384) {
                 usleep(500000);
-                if (stat(video_path, &st2) == 0 && st2.st_size == st1.st_size) break;
+                if (stat(video_path, &st2) == 0 && st2.st_size == st1.st_size) {
+                    /* If fpvOS is active, give rec_times.c 1.2 s to finish patching MOV timestamps */
+                    char flock_p[300];
+                    snprintf(flock_p, sizeof flock_p, "%s/fpvos/view.lock", g_run_root);
+                    if (access(flock_p, F_OK) == 0) usleep(1200000);
+                    break;
+                }
             }
         }
         video_path[0] = '\0';

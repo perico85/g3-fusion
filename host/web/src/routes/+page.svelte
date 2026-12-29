@@ -28,16 +28,17 @@
     highlight?: boolean;
   };
 
-  // Complete catalog of all 17 bundled G3 Fusion modules (sorted alphabetically via compareModNames).
+  // Complete catalog of all 18 bundled G3 Fusion modules (sorted alphabetically via compareModNames).
   const MODS = $derived<ModSpec[]>([
     { icon: "plane",   id: "aircraft_list",    name: t("mod_aircraft_name"),   version: "v1.1.2", tag: "CLEAN MENU",                 desc: t("mod_aircraft_desc"),   cat: "cockpit", g3: true, n3: false },
     { icon: "radio",   id: "analog",           name: t("mod_analog_name"),     version: "v0.9.1", tag: "5.8 GHz MRC · CSV LOG",      desc: t("mod_analog_desc"),     cat: "video",   g3: true, n3: false, highlight: true },
     { icon: "image",   id: "background",       name: t("mod_bg_name"),         version: "v4.7.0", tag: "1920×1080 · G3 + N3",        desc: t("mod_bg_desc"),         cat: "style",   g3: true, n3: true },
     { icon: "bolt",    id: "kb_headphones",    name: t("mod_headphones_name"), version: "v0.6.1", tag: "BT A2DP · AVRCP + BLE COEX", desc: t("mod_headphones_desc"), cat: "media",   g3: true, n3: false, highlight: true },
     { icon: "play",    id: "cinema_player",    name: t("mod_cinema_name"),     version: "v0.1.1", tag: "microSD · 2D / 3D SBS",      desc: t("mod_cinema_desc"),     cat: "media",   g3: true, n3: false },
-    { icon: "play",    id: "cockpit_launcher", name: t("mod_launcher_name"),   version: "v0.1.5", tag: "BOOT HOME · 7 TABS",         desc: t("mod_launcher_desc"),   cat: "cockpit", g3: true, n3: false, highlight: true },
-    { icon: "goggles", id: "head_gestures",    name: t("mod_gestures_name"),   version: "v0.1.4", tag: "IMU 100 Hz · OSMO + MUSIC",  desc: t("mod_gestures_desc"),   cat: "cockpit", g3: true, n3: false, highlight: true },
-    { icon: "play",    id: "music_player",     name: t("mod_music_name"),      version: "v0.1.0", tag: "QUICK DRAWER · O4 DVR MIX",  desc: t("mod_music_desc"),      cat: "media",   g3: true, n3: false, highlight: true },
+    { icon: "radio",   id: "fpvos",            name: t("mod_fpvos_name"),      version: "v0.1.1", tag: "BETAFPV P1 · 100 FPS · CSV", desc: t("mod_fpvos_desc"),      cat: "video",   g3: true, n3: false, highlight: true },
+    { icon: "play",    id: "cockpit_launcher", name: t("mod_launcher_name"),   version: "v0.1.6", tag: "BOOT HOME · 7 TABS",         desc: t("mod_launcher_desc"),   cat: "cockpit", g3: true, n3: false, highlight: true },
+    { icon: "goggles", id: "head_gestures",    name: t("mod_gestures_name"),   version: "v0.1.5", tag: "IMU 100 Hz · OSMO + MUSIC",  desc: t("mod_gestures_desc"),   cat: "cockpit", g3: true, n3: false, highlight: true },
+    { icon: "play",    id: "music_player",     name: t("mod_music_name"),      version: "v0.1.1", tag: "QUICK DRAWER · O4+P1 DVR",   desc: t("mod_music_desc"),      cat: "media",   g3: true, n3: false, highlight: true },
     { icon: "wifi",    id: "network",          name: t("mod_network_name"),    version: "v0.3.1", tag: "2.4 / 5 GHz HOTSPOT",        desc: t("mod_network_desc"),    cat: "video",   g3: true, n3: false },
     { icon: "type",    id: "osd_fonts",        name: t("mod_osd_name"),        version: "v0.4.0", tag: "BETAFLIGHT / INAV",          desc: t("mod_osd_desc"),        cat: "style",   g3: true, n3: false },
     { icon: "camera",  id: "osmo_action",      name: t("mod_osmo_name"),       version: "v0.1.6", tag: "NATIVE BLE · BT COEX",       desc: t("mod_osmo_desc"),       cat: "media",   g3: true, n3: false, highlight: true },
@@ -91,7 +92,7 @@
       <p class="lede">{t("hero_lede")}</p>
 
       <div class="spec-pills mono">
-        <span class="pill ok">G3 · 01.00.1600 · 17 MODS</span>
+        <span class="pill ok">G3 · 01.00.1600 · 18 MODS</span>
         <span class="pill accent">N3 · 01.00.0900 · 2 MODS</span>
         <span class="pill idle">100% REVERSIBLE</span>
       </div>
@@ -131,7 +132,7 @@
     <div class="hw-tabs" role="tablist" aria-label={t("hw_heading")}>
       <button type="button" role="tab" aria-selected={headset === "g3"} class:active={headset === "g3"} onclick={() => selectHeadset("g3")}>
         <span class="hw-name">DJI Goggles 3</span>
-        <span class="mono hw-code">zv902 · 01.00.1600 · 17 mods</span>
+        <span class="mono hw-code">zv902 · 01.00.1600 · 18 mods</span>
       </button>
       <button type="button" role="tab" aria-selected={headset === "n3"} class:active={headset === "n3"} onclick={() => selectHeadset("n3")}>
         <span class="hw-name">DJI Goggles N3</span>
