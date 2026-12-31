@@ -102,6 +102,7 @@
 #define MGMT_SETTING_POWERED (1u << 0)
 #define MGMT_SETTING_LE      (1u << 9)
 #define MGMT_ST_BUSY         0x0Au
+#define MGMT_ST_BAD_INDEX    0x11u
 
 typedef struct { uint8_t b[6]; } __attribute__((packed)) bdaddr_t;
 
@@ -135,8 +136,9 @@ struct hci_dev_info_min {
     char     name[8];
     bdaddr_t bdaddr;
     uint32_t flags;
-    uint8_t  pad[64];
+    uint8_t  pad[128]; /* Linux struct hci_dev_info is 92 bytes; keep generous headroom */
 };
+_Static_assert(sizeof(struct hci_dev_info_min) >= 128, "hci_dev_info_min must exceed Linux struct hci_dev_info (92 B)");
 
 /* ATT Opcodes */
 #define ATT_OP_ERROR_RSP           0x01
@@ -340,7 +342,7 @@ static int mgmt_open(void)
     return fd;
 }
 
-/* Read-only MGMT_OP_READ_INFO (0x0004): returns 0 on success with current_settings in *out_settings. */
+/* Read-only MGMT_OP_READ_INFO (0x0004): returns 0 on success, MGMT error (>0) on status error, -1 on I/O error. */
 static int mgmt_read_info(int dev_id, uint32_t *out_settings, uint8_t local_mac_be[6], int timeout_ms)
 {
     int fd = mgmt_open();
@@ -375,8 +377,10 @@ static int mgmt_read_info(int dev_id, uint32_t *out_settings, uint8_t local_mac_
             rc = 0;
             break;
         }
-        if ((ev == MGMT_EV_CMD_COMPLETE || ev == MGMT_EV_CMD_STATUS) && op == MGMT_OP_READ_INFO)
+        if ((ev == MGMT_EV_CMD_COMPLETE || ev == MGMT_EV_CMD_STATUS) && op == MGMT_OP_READ_INFO) {
+            rc = b[8] ? (int)b[8] : -1;
             break;
+        }
     }
     close(fd);
     return rc;
@@ -576,7 +580,14 @@ static int hci_check_and_up(int dev_id, int auto_up, uint8_t local_mac_be[6], in
     if (auto_up) {
         g_owned_dev_id = dev_id;
         uint32_t settings = 0;
-        int have_mgmt = (mgmt_read_info(dev_id, &settings, NULL, 1200) == 0);
+        /* Right after hciattach creates hci0, MGMT may return ST_BAD_INDEX until kernel HCI init finishes. */
+        int mr = -1;
+        for (int tries = 0; tries < 25 && !g_stop; tries++) {
+            mr = mgmt_read_info(dev_id, &settings, NULL, 1200);
+            if (mr == 0 || (mr != (int)MGMT_ST_BAD_INDEX && mr != (int)MGMT_ST_BUSY)) break;
+            sleep_ms_abortable(150);
+        }
+        int have_mgmt = (mr == 0);
         int was_le = have_mgmt ? ((settings & MGMT_SETTING_LE) != 0) : 0;
         int was_powered = have_mgmt ? ((settings & MGMT_SETTING_POWERED) != 0) : is_up;
 
@@ -986,6 +997,9 @@ static int l2cap_open_att(const bdaddr_t *dst_le, uint8_t bdaddr_type)
         close(fd);
         return -1;
     }
+    /* Restore blocking mode for subsequent ATT write/read operations */
+    int fl = fcntl(fd, F_GETFL, 0);
+    if (fl >= 0) (void)fcntl(fd, F_SETFL, fl & ~O_NONBLOCK);
     return fd;
 }
 

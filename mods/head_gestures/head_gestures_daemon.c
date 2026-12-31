@@ -334,7 +334,7 @@ static void run_osmo_toggle(osmo_cli_res_t *res) {
 
     char out[512];
     size_t pos = 0;
-    int64_t end = now_ms() + 15000;
+    int64_t end = now_ms() + 22000;
     while (pos + 1 < sizeof out && now_ms() < end) {
         struct pollfd p = { .fd = pfd[0], .events = POLLIN };
         int rem = (int)(end - now_ms());
