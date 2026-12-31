@@ -3,7 +3,7 @@
   "sdk": "^1.6.0",
   "id": "head_gestures",
   "name": "Head Gestures",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "summary": "Hands-free 100 Hz IMU head gestures for live Telemetry HUD, DVR recording, Osmo Action 6 BLE REC, Quick Mute, Real View, and Console.",
   "description": "Uses the DJI Goggles 3 built-in 6-axis IMU (100 Hz via core.hub) to trigger hands-free cockpit actions with deliberate head gestures — keeping both hands on the transmitter sticks. By default, a safe double-turn left opens a translucent theme-aware Telemetry HUD overlay (goggles battery & pack temp, CPU/RF thermals, fan RPM, microSD free space, armed/flight timer, and live yaw/pitch tape), and a double-turn right starts or stops goggles DVR recording. Also supports Quick Mute, Real View (disarmed digital only), and Open Console (disarmed only), with live-adjustable threshold angle, Hold/Single/Double modes, and HUD position. Note: shares the MCU attitude bus (test:3) with DJI's stock Head Tracking — toggle Head Gestures off from its menu page before flying Avata 2 native Head Tracking.",
   "authors": [
@@ -17,9 +17,11 @@
   "capabilities": [
     "subscribes to the goggles' 100 Hz head IMU through core.hub while active (releases it immediately when toggled off)",
     "draws a temporary translucent Telemetry HUD and action toast through core.display's overlay card without stealing buttons",
-    "reads goggles battery, CPU/RF temperature, fan speed, microSD free space, and DJI OSD connected/armed/recording status",
-    "toggles goggles DVR recording (RecordManager), buzzer Quick Mute, Real View (disarmed digital only), or the G3 Fusion console (disarmed only) on deliberate head gestures",
-    "runs its IMU detector and HUD renderer in a separate background process managed by a toggle switch on its mod page"
+    "reads goggles battery, CPU/RF temperature, fan speed, microSD free space, and DJI OSD connected/armed/recording status strictly on the UI thread (fail-closed armed guard retained across link loss)",
+    "interposes gs_buzzer_playback solely when Quick Mute is active (silences all buzzer notes including warnings, shows an amber MUTE Home pill, and auto-restores whenever Head Gestures stops or Quick Mute is unassigned)",
+    "toggles goggles DVR recording (RecordManager on UI thread; blocks stopping while armed by default), Real View (single UI-thread toggle, blocked while armed or in Analog/fpvOS), or the console (blocked while armed)",
+    "optionally invokes companion osmo_action_cli / music_daemon (with isolated TG_MOD_ID, TG_CONFIG_FILE, TG_RUN_DIR, TG_DATA_DIR env) if assigned and installed",
+    "communicates with head_gestures_daemon over an owner-only (0600) RAM Unix socket in run/head_gestures/bridge.sock (zero flash writes for live state) and never touches /system or /vendor"
   ],
   "build": {
     "preload": {
@@ -110,6 +112,13 @@
       "default": false,
       "live": true,
       "help": "Swap left and right turn directions if your goggles yaw feels reversed."
+    },
+    "allow_stop_armed": {
+      "type": "bool",
+      "label": "Allow DVR stop while armed",
+      "default": false,
+      "live": true,
+      "help": "Off (recommended): head gestures can still start DVR while armed, but cannot accidentally stop an active recording in flight."
     },
     "hud_seconds": {
       "type": "int",

@@ -10,13 +10,16 @@
 #ifndef _GNU_SOURCE
 #define _GNU_SOURCE
 #endif
+#include <errno.h>
 #include <libgen.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "tg_contract.h"
@@ -41,6 +44,14 @@ static const char *strf(const char *fmt, ...)
 
 static char g_cli_path[320];
 static char g_cfg_path[256];
+static char g_status_path[300];
+
+static int64_t now_ms(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (int64_t)ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
+}
 
 static void resolve_paths(const char *argv0)
 {
@@ -48,6 +59,15 @@ static void resolve_paths(const char *argv0)
     tgc_path(cfg_dir, sizeof cfg_dir, TG_PATH_CONFIG);
     osmo_resolve_config_path(getenv("TG_MOD_ID"), getenv("TG_CONFIG_FILE"),
                              cfg_dir, g_cfg_path, sizeof g_cfg_path);
+
+    const char *rdir = getenv("TG_RUN_DIR");
+    const char *rroot = getenv("TG_RUN_ROOT");
+    if (rdir && *rdir)
+        snprintf(g_status_path, sizeof g_status_path, "%s/%s", rdir, TG_HOME_STATUS);
+    else if (rroot && *rroot)
+        snprintf(g_status_path, sizeof g_status_path, "%s/osmo_action/%s", rroot, TG_HOME_STATUS);
+    else
+        snprintf(g_status_path, sizeof g_status_path, "%s/osmo_action/%s", TG_PATH_RUN, TG_HOME_STATUS);
 
     char exe[320];
     ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
@@ -93,15 +113,37 @@ static int run_cli(char *out, size_t cap, const char *arg1, const char *arg2)
         _exit(127);
     }
     close(pipefd[1]);
+    int timeout_ms = (arg1 && !strcmp(arg1, "pair")) ? 28000 : 18000;
+    int64_t end = now_ms() + timeout_ms;
     size_t pos = 0;
-    while (pos + 1 < cap) {
+    int timed_out = 0;
+    while (pos + 1 < cap && !g_quit) {
+        int64_t rem = end - now_ms();
+        if (rem <= 0) { timed_out = 1; break; }
+        struct pollfd p = { .fd = pipefd[0], .events = POLLIN };
+        int pr = poll(&p, 1, rem > 200 ? 200 : (int)rem);
+        if (pr == 0) continue;
+        if (pr < 0) { if (errno == EINTR) continue; break; }
         ssize_t r = read(pipefd[0], out + pos, cap - 1 - pos);
         if (r <= 0) break;
         pos += (size_t)r;
     }
     if (out && cap) out[pos] = 0;
     close(pipefd[0]);
+
     int st = 0;
+    if (timed_out || g_quit) {
+        kill(pid, SIGTERM);
+        int64_t wend = now_ms() + 1500;
+        while (now_ms() < wend && waitpid(pid, &st, WNOHANG) == 0) usleep(25000);
+        if (waitpid(pid, &st, WNOHANG) == 0) {
+            kill(pid, SIGKILL);
+            waitpid(pid, &st, 0);
+        }
+        if (timed_out && out && cap && pos == 0)
+            snprintf(out, cap, "ERR timeout BLE command timed out\n");
+        return 1;
+    }
     waitpid(pid, &st, 0);
     return WIFEXITED(st) ? WEXITSTATUS(st) : 1;
 }
@@ -386,8 +428,10 @@ int main(int argc, char **argv)
             } else if (cfg.camera_mac[0] && sel == (nfound > 0 ? 3 + nfound + 1 : 3)) {
                 cfg.camera_mac[0] = 0;
                 osmo_cfg_save_file(g_cfg_path, &cfg);
+                unlink(g_status_path);
                 last_res.recording = -1;
                 last_res.battery_pct = -1;
+                last_res.sd_mb = -1;
                 snprintf(note, sizeof note, "Cleared paired Osmo camera");
             }
         } else if (tab == 2 && (key == TG_UI_OK || key == TG_UI_LEFT || key == TG_UI_RIGHT)) {
